@@ -1,0 +1,173 @@
+# quiver-rs
+
+A Rust rewrite of **Quiver**, a term-rewriting language for adaptive automata.
+
+Quiver describes an automaton whose transitions rewrite themselves while the automaton
+runs. A program declares the automaton in a header and the rewriting rules of its
+transitions in a set of rules; the interpreter matches the rules against the transition
+being taken, applies the clauses that fire, and lets the automaton adapt to the input it
+reads.
+
+This repository is a Rust-only project. The Kotlin/JVM implementation it mirrors lives
+beside it, outside the repository, and is never committed here.
+
+## Requirements
+
+- A Rust toolchain (the project is built with the 2024 edition of Rust).
+
+## Building
+
+```bash
+cargo build --release
+```
+
+The command produces a self-contained binary at `target/release/quiver-rs`. It needs no
+runtime: there is no virtual machine and no garbage collector between a program and its
+execution.
+
+## Using the command line
+
+The tool has three subcommands.
+
+### `run`: run a program over an input
+
+```bash
+quiver-rs run -i program.quiver a a b b
+```
+
+The command prints `true` when the input is recognized and `false` otherwise. Every
+argument that is not an option is one symbol of the input; the symbols of the command line
+override the input the program declares in its header, and the program fails when neither
+gives one.
+
+| Option | Effect |
+|---|---|
+| `-i`, `--input FILE` | The Quiver source file to run (required). |
+| `--trace` | Print the rule-firing trace to the standard error stream. |
+| `--nondet` | Non-deterministic recognition: any accepting path accepts the input. |
+| `--max-steps N` | The maximum number of steps before the run aborts (default `10000`). |
+
+`--` ends the option parsing, so a symbol that starts with a hyphen is read as a symbol:
+
+```bash
+quiver-rs run -i program.quiver -- -not-a-symbol
+```
+
+### `inspect`: summarize a program
+
+```bash
+quiver-rs inspect -i program.quiver
+```
+
+The command runs nothing. It reports the facts of the header of the automaton, the
+strategies the program declares, the strategy the run consults and the rules of that
+strategy.
+
+### `repl`: start the interactive session
+
+```bash
+quiver-rs repl --load program.quiver
+```
+
+The session reads the commands it recognizes, one per line:
+
+| Command | Effect |
+|---|---|
+| `:load <file.quiver>` | Load a Quiver source file (rules and FSM header). |
+| `:rules` | List the currently loaded rules. |
+| `:strategy <kind>` | Set the rewriting strategy (`first`, `all` or `repeat [max N]`). |
+| `:trace on\|off` | Enable or disable the step tracing. |
+| `:nondet on\|off` | Enable or disable the non-deterministic recognition. |
+| `:step <input>` | Recognize an input and print the trace. |
+| `:recognize [<input>]` | Recognize an input and print `true` or `false`. |
+| `:reset` | Clear all rules and the automaton. |
+| `:quit`, `:exit` | Exit the session. |
+| `:help` | Show the help of the session. |
+
+Any other line is treated as an input to recognize against the loaded automaton. An input
+is a list of symbols: a bare token is one symbol, a quoted string is one symbol, and the
+commas separate them.
+
+## Using the library
+
+The crate exposes the whole pipeline, so a program can be parsed, inspected and run
+without the command line.
+
+```rust
+use quiver_rs::program::{load_body, run_quiver};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let source = std::fs::read_to_string("program.quiver")?;
+
+    // Parse a program and build its body: the header, the rules, the strategies
+    // and the automaton.
+    let body = load_body(&source, ".", None)?;
+    println!("{} rule(s), {} strategy(ies)", body.rules.len(), body.strategies.len());
+
+    // Run it over an input.
+    let input = vec!["a".to_string(), "a".to_string(), "b".to_string()];
+    let accepted = run_quiver(&source, Some(&input), false, 10_000, ".", None, false)?;
+    println!("{accepted}");
+    Ok(())
+}
+```
+
+The modules of the library are:
+
+| Module | Contents |
+|---|---|
+| `model` | The data model: labels, values, expressions, rules, clauses, strategies and the automaton. |
+| `lexer` | The lexer, which turns a source into tokens with their source locations. |
+| `parser` | The parser, which turns a source into declarations and checks the restricted terms. |
+| `interpreter` | The matcher, the evaluator, the recognizer, the fuel and the rule index. |
+| `program` | The loader, the reports and the top-level `run_quiver` entry point. |
+| `session` | The state of an interactive session, without a terminal. |
+| `repl` | The commands of the interactive session and the loop that reads them. |
+| `colour` | The colours of the output and the policy that decides whether they are painted. |
+| `completion` | The completion lanes of the interactive session. |
+| `highlighting` | The kinds of span the interactive session paints in the line being edited. |
+| `error` | The errors of the parser, of the loader and of the interpreter. |
+| `cli` | The command line of the tool. |
+
+## Repository layout
+
+```text
+quiver-rs/
+├── Cargo.toml          the manifest of the crate
+├── CHANGELOG.md        the changes of every release
+├── BENCHMARK.md        the measurements against the Kotlin/JVM implementation
+├── LICENSE             the GNU General Public License, version 3
+├── docs/               the documentation of the project
+│   ├── architecture.md how the library is put together
+│   ├── cli.md          the reference of the command line
+│   ├── language.md     the language the interpreter implements
+│   └── porting.md      the differences against the reference implementation
+├── src/                the library and the command-line tool
+└── tests/
+    ├── examples/       the example programs of the documentation
+    ├── programs/       the test programs of the suite
+    ├── common/         the helpers shared by the integration tests
+    ├── cli.rs          the tests of the command line
+    └── examples.rs     the tests of the example programs
+```
+
+## Testing
+
+```bash
+cargo test
+```
+
+The suite runs the example programs and the test programs of the reference implementation
+against this interpreter, and checks the reports and the verdicts they produce.
+
+## Documentation
+
+- [The architecture of the library](docs/architecture.md)
+- [The reference of the command line](docs/cli.md)
+- [The language](docs/language.md)
+- [The differences against the reference implementation](docs/porting.md)
+- [The benchmark against the Kotlin/JVM implementation](BENCHMARK.md)
+
+## Licence
+
+GNU General Public License, version 3 or later. See [LICENSE](LICENSE).

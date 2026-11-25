@@ -1,0 +1,211 @@
+# The porting notes
+
+This document records how this implementation differs from the Kotlin/JVM reference
+implementation it mirrors. It has two parts: the differences that are deliberate, and
+the differences that are still to be closed.
+
+## The deliberate differences
+
+### The sets are vectors
+
+The reference implementation holds a set in a `LinkedHashSet`, which keeps the insertion
+order and removes the duplicates. This implementation holds it in a `Vec<Value>` and
+removes the duplicates explicitly. The observable behaviour is the same: the elements
+keep the order they were added in, and a set never holds the same element twice.
+
+### The integers are `BigInt`s
+
+The reference implementation uses a `BigInteger`, and this implementation uses the
+`BigInt` of the `num-bigint` crate. Both are arbitrary-precision, and the arithmetic of
+a program is exact and unbounded in either of them.
+
+### The environment is an ordered map
+
+The environment of an evaluation is a `BTreeMap` here and a `Map` there. The bindings
+are looked up by name, so the order of the map is not observable.
+
+### The line editor is a different library
+
+The reference implementation uses JLine for the line editing, the completion, the
+highlighting and the history of the interactive session. This implementation uses
+`reedline`, which offers the same features under a different API. The policy of the
+completion, of the highlighting and of the history is the same; the library that
+implements the terminal is not.
+
+### The reports of the strategies spell the kinds differently
+
+The reference implementation prints the kind of a strategy with the name of the enum
+(`FIRST`, `ALL`, `REPEAT`), and this implementation prints it in lower case
+(`first`, `all`, `repeat`). The wording is aligned with the reference implementation
+where the reports are ported.
+
+## The differences that are still to be closed
+
+The following gaps are known, and they are the work that remains for the port to be
+complete.
+
+### The parser does not check the restricted terms
+
+The reference implementation refuses two constructs where they may not appear, and
+`parser::check_program` is a stub here:
+
+- the reserved word `epsilon` in a position other than the symbol position of a
+  transition, which must be reported as
+
+  ```text
+  epsilon is reserved: it denotes the internal transition; write "epsilon" for the symbol
+  ```
+
+- the generator `fresh-state()` in a pattern, which must be reported as
+
+  ```text
+  fresh-state() is a generator: it mints a new state, so it may not be used as a pattern
+  ```
+
+### The interactive session is a subset of the reference one
+
+| Feature | Reference implementation | Here |
+|---|---|---|
+| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, without `:debug` |
+| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | absent |
+| Prompt | `quiver> ` and `quiver-debug> ` | absent |
+| Banner | three lines, suppressible with `--no-banner` | two lines, not suppressible |
+| Completion | four lanes: commands, arguments, files and symbols | a stub |
+| Highlighting | five kinds of span: command, comment, string, keyword and number | a stub |
+| History | a file at `$XDG_STATE_HOME/quiver/repl-history`, with `--history` and `--no-history` | absent |
+| Options | `--load`, `--no-history`, `--history`, `--no-banner`, `--color`, `--no-color` | `--load` alone |
+
+### The report of `inspect` is a reduced one
+
+The reference implementation reports the facts of the header (the states, the alphabet
+and the number of the transitions), the strategies one by one, and the rules of the
+active strategy and the top-level rules it does not consult. This implementation reports
+the path, the number of the top-level rules, the number of the strategies and the active
+strategy alone.
+
+### The verdict of `run` is never painted
+
+The reference implementation paints the verdict of a run with the palette of the tool
+when the standard output is a terminal. This implementation always prints it plain.
+
+### The empty argument is not the empty input
+
+The reference implementation reads the empty argument as the empty input, and refuses to
+combine it with other symbols:
+
+```text
+the empty argument denotes the empty input and cannot be combined with other symbols
+```
+
+This implementation passes the arguments of the command line to the interpreter as they
+are, so the empty argument is an empty symbol.
+
+### The failures of the interpreter carry no position
+
+The failures of the parser and of the loader carry the line and the column of the place
+that failed, and they agree with the reference implementation. The failures of the
+interpreter carry the position `0:0` here, while the reference implementation points at
+the construct that failed.
+
+Moreover, the position is lost on the way: `program::run_quiver` replaces the failure of
+the loader with a fresh failure at `0:0`, so a malformed program is reported without the
+place of the malformation.
+
+```text
+# The reference implementation:
+error: line 4:col 12: Unknown FSM key 'xyzzy'
+# This implementation:
+error: line 0:col 0: Unknown FSM key 'xyzzy'
+```
+
+### The failures of a rule are swallowed
+
+A rule that fails while it fires, because it computes an arithmetic operation over a
+value that is not an integer, does not fail the run here: the failure is discarded and
+the rule is treated as a rule that did not fire.
+
+```text
+# The reference implementation:
+error: line 0:col 0: Expected a integer value, got symbol
+# This implementation:
+false
+```
+
+The distinction the reference implementation draws is between a rule that does not match
+and a rule that fails, and this implementation has to draw it as well.
+
+### The cycle of the internal transitions is reported from another state
+
+The cycle is found and reported, but the state the report starts from depends on the
+order the states are visited in, and not on the start state of the automaton.
+
+```text
+# The reference implementation:
+error: Epsilon cycle detected: q0 -> q1 -> q0
+# This implementation:
+error: Epsilon cycle detected: q1 -> q0 -> q1
+```
+
+### The exhaustion of the epsilon closure is not told apart
+
+A run that exhausts its budget inside the closure of the internal transitions reports
+the generic failure of the fuel, and not the failure of the closure.
+
+```text
+# The reference implementation:
+error: Epsilon closure did not terminate: the budget was exhausted after 10000 internal steps
+# This implementation:
+error: fuel exhausted: Step budget exhausted after 10000 steps; possible non-termination. Increase --max-steps.
+```
+
+### A state named `epsilon` is refused
+
+The reserved word `epsilon` is legal where a state name is expected, since a state name
+is never a symbol. This implementation refuses such a program:
+
+```text
+# The reference implementation:
+true
+# This implementation:
+error: line 0:col 0: Invalid FSM mapping: expected a state
+```
+
+### The usage errors exit with the status two
+
+`clap` exits with the status `2` when the command line is malformed, and the reference
+implementation, which uses Clikt, exits with the status `1`.
+
+### The rule index is rebuilt on every step
+
+The reference implementation builds the index of the rules once, when the program is
+loaded, and consults it on every step. This implementation rebuilds it on every step,
+which costs one pass over the rules per step and shows up in the runs that take many
+steps.
+
+## The plan to close the gaps
+
+The work is split into the following changes, and every change is a branch of its own:
+
+1. The formatting and the lints of the code: `cargo fmt` and a clean `cargo clippy`.
+2. The shared program model: the summaries and the reports move to `program.rs`, so the
+   interactive session and the `inspect` command report the same facts.
+3. The step-by-step recognizer and the debug session.
+4. The parity of the session: the symbols of the program, the cached rule index, the
+   lexer-driven tokenization of the inputs and the debug session.
+5. The commands of the interactive session, with their aliases, their arguments and the
+   exact wording of the help.
+6. The terminal layer: the line editing, the completion, the highlighting and the
+   history.
+7. The options of the interactive session and the generation of the shell completions.
+8. The tests of the interactive session, compared against the reference implementation.
+
+The differences above are closed by the following changes, one per difference:
+
+| Difference | Change |
+|---|---|
+| The restricted terms are not checked | The `check_program` of the parser checks the reserved word `epsilon` and the generator `fresh-state()`. |
+| The failures of the loader lose their position | The failures keep their line and column on the way from the loader to the command line. |
+| The failures of a rule are swallowed | The matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
+| The cycle is reported from another state | The search for the cycle starts at the start state of the automaton. |
+| The closure is not told apart from the fuel | The closure reports its own failure, with the number of the internal steps it took. |
+| A state named `epsilon` is refused | The mapping of the header accepts the reserved word where a state name is expected. |

@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every release
+is a `## [x.y.z] - yyyy-mm-dd` heading followed by one list of changes per category, and
+the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
+
+## [Unreleased]
+
+### Added
+
+- The **`quiver-rs` library**, a Rust rewrite of the Quiver interpreter. The lexer, the
+  parser, the term-rewriting interpreter, the program loader, the interactive session and
+  the command-line interface are all public modules of the library, and the command-line
+  tool is a thin shell over them.
+- The **`run` command**, which runs a program over an input and reports `true` or `false`
+  on the standard output. The symbols of the command line override the input the program
+  declares in its header, and the `--trace`, `--nondet` and `--max-steps` options control
+  the trace, the mode of the recognition and the step budget.
+- The **`inspect` command**, which summarizes a program without running it: it reports the
+  facts of the header of the automaton, the strategies the program declares, the strategy
+  the run consults and the rules of that strategy.
+- The **`repl` command**, which starts the interactive session. The session loads a
+  program, recognizes inputs against it, chooses the rewriting strategy, turns the trace
+  and the non-deterministic recognition on and off, and reports the rules it holds.
+- The **arbitrary-precision integers** of the language: the values of the interpreter are
+  `BigInt`s, so the arithmetic of a program is exact and unbounded.
+- The **test programs** of the port, copied into `tests/programs` and `tests/examples`, so
+  that the suite of the reference implementation runs against this repository alone.
+- The **documentation** of the project: the architecture of the library, the language it
+  implements, the differences between this implementation and the reference one, and the
+  reference of the command line.
+
+### Changed
+
+- The **runtime** of the port is the Rust standard library alone: no virtual machine and
+  no garbage collector stand between a program and its execution.
+- The **fuel budget** of a run is reported with the number of steps that were taken, and
+  the message names the option that raises it.
+
+## [3.0.1] - 2026-11-17
+
+### Added
+
+- The first release of the Rust port, which mirrors the `3.0.1` release of the reference
+  implementation: the language, the command line and the interactive session behave the
+  same way, and the outputs of the two implementations agree on every example program.
+
+### Changed
+
+- The **interactive session** reads its lines from the standard input, prints the prompt
+  of the session before every line it reads, and keeps its state in a session object that
+  knows nothing of the terminal.

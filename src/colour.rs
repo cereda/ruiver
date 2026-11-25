@@ -21,10 +21,16 @@ pub struct ReportLine {
 
 impl ReportLine {
     pub fn new(text: impl Into<String>) -> Self {
-        ReportLine { text: text.into(), kind: LineKind::Plain }
+        ReportLine {
+            text: text.into(),
+            kind: LineKind::Plain,
+        }
     }
     pub fn with_kind(text: impl Into<String>, kind: LineKind) -> Self {
-        ReportLine { text: text.into(), kind }
+        ReportLine {
+            text: text.into(),
+            kind,
+        }
     }
 }
 
@@ -65,7 +71,7 @@ impl Palette {
 pub fn standard_output_paints() -> bool {
     std::io::stdout().is_terminal()
         && std::env::var("TERM").ok() != Some("dumb".to_string())
-        && std::env::var("NO_COLOR").ok().map_or(true, |v| v.is_empty())
+        && std::env::var("NO_COLOR").ok().is_none_or(|v| v.is_empty())
 }
 
 pub struct ColourPolicy {
@@ -75,7 +81,9 @@ pub struct ColourPolicy {
 
 impl ColourPolicy {
     pub fn new(forced: Option<bool>) -> Self {
-        let forbidden = std::env::var("NO_COLOR").map(|v| !v.is_empty()).unwrap_or(false);
+        let forbidden = std::env::var("NO_COLOR")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
         ColourPolicy { forced, forbidden }
     }
     pub fn paints(&self, terminal_paints: bool) -> bool {
@@ -92,9 +100,18 @@ pub struct ColourOptions {
     pub no_color: bool,
 }
 
+impl Default for ColourOptions {
+    fn default() -> Self {
+        ColourOptions::new()
+    }
+}
+
 impl ColourOptions {
     pub fn new() -> Self {
-        ColourOptions { color: false, no_color: false }
+        ColourOptions {
+            color: false,
+            no_color: false,
+        }
     }
     pub fn choice(&self) -> Option<bool> {
         if self.color && self.no_color {

@@ -3,8 +3,8 @@
 //! The Quiver lexer: turns a source string into a token list, tracking line
 //! and column so parse errors can point at their source location.
 
-use crate::model::Label;
 use crate::QuiverError;
+use crate::model::Label;
 
 const IDENTIFIER_START_CHARS: &str = "$@./%";
 const IDENTIFIER_CONTINUATION_CHARS: &str = "$._/";
@@ -28,47 +28,174 @@ const HYPHENATED_KEYWORDS: &[&str] = &[
 /// A single token produced by the Quiver lexer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Token {
-    Lparen { line: usize, column: usize },
-    Rparen { line: usize, column: usize },
-    LCurly { line: usize, column: usize },
-    RCurly { line: usize, column: usize },
-    LBracket { line: usize, column: usize },
-    RBracket { line: usize, column: usize },
-    Comma { line: usize, column: usize },
-    Arrow { line: usize, column: usize },
-    DoubleArrow { line: usize, column: usize },
-    Underscore { line: usize, column: usize },
-    DollarSeq { line: usize, column: usize },
-    Pipe { line: usize, column: usize },
-    Plus { line: usize, column: usize },
-    Minus { line: usize, column: usize },
-    Assign { line: usize, column: usize },
-    Semicolon { line: usize, column: usize },
-    Fn { line: usize, column: usize },
-    When { line: usize, column: usize },
-    BoolTrue { line: usize, column: usize },
-    BoolFalse { line: usize, column: usize },
-    Emit { line: usize, column: usize },
-    Include { line: usize, column: usize },
-    Each { line: usize, column: usize },
-    Size { line: usize, column: usize },
-    Set { line: usize, column: usize },
-    Union { line: usize, column: usize },
-    Intersection { line: usize, column: usize },
-    Difference { line: usize, column: usize },
-    Contains { line: usize, column: usize },
-    StateRef { line: usize, column: usize },
-    TransitionsFrom { line: usize, column: usize },
-    TargetsFrom { line: usize, column: usize },
-    SymbolsFrom { line: usize, column: usize },
-    IsEmpty { line: usize, column: usize },
-    CloneAutomaton { line: usize, column: usize },
-    FreshState { line: usize, column: usize },
-    Epsilon { line: usize, column: usize },
-    StringLit { text: String, line: usize, column: usize },
-    Ident { name: String, line: usize, column: usize },
-    IntLit { num: String, line: usize, column: usize },
-    Comment { text: String, line: usize, column: usize },
+    Lparen {
+        line: usize,
+        column: usize,
+    },
+    Rparen {
+        line: usize,
+        column: usize,
+    },
+    LCurly {
+        line: usize,
+        column: usize,
+    },
+    RCurly {
+        line: usize,
+        column: usize,
+    },
+    LBracket {
+        line: usize,
+        column: usize,
+    },
+    RBracket {
+        line: usize,
+        column: usize,
+    },
+    Comma {
+        line: usize,
+        column: usize,
+    },
+    Arrow {
+        line: usize,
+        column: usize,
+    },
+    DoubleArrow {
+        line: usize,
+        column: usize,
+    },
+    Underscore {
+        line: usize,
+        column: usize,
+    },
+    DollarSeq {
+        line: usize,
+        column: usize,
+    },
+    Pipe {
+        line: usize,
+        column: usize,
+    },
+    Plus {
+        line: usize,
+        column: usize,
+    },
+    Minus {
+        line: usize,
+        column: usize,
+    },
+    Assign {
+        line: usize,
+        column: usize,
+    },
+    Semicolon {
+        line: usize,
+        column: usize,
+    },
+    Fn {
+        line: usize,
+        column: usize,
+    },
+    When {
+        line: usize,
+        column: usize,
+    },
+    BoolTrue {
+        line: usize,
+        column: usize,
+    },
+    BoolFalse {
+        line: usize,
+        column: usize,
+    },
+    Emit {
+        line: usize,
+        column: usize,
+    },
+    Include {
+        line: usize,
+        column: usize,
+    },
+    Each {
+        line: usize,
+        column: usize,
+    },
+    Size {
+        line: usize,
+        column: usize,
+    },
+    Set {
+        line: usize,
+        column: usize,
+    },
+    Union {
+        line: usize,
+        column: usize,
+    },
+    Intersection {
+        line: usize,
+        column: usize,
+    },
+    Difference {
+        line: usize,
+        column: usize,
+    },
+    Contains {
+        line: usize,
+        column: usize,
+    },
+    StateRef {
+        line: usize,
+        column: usize,
+    },
+    TransitionsFrom {
+        line: usize,
+        column: usize,
+    },
+    TargetsFrom {
+        line: usize,
+        column: usize,
+    },
+    SymbolsFrom {
+        line: usize,
+        column: usize,
+    },
+    IsEmpty {
+        line: usize,
+        column: usize,
+    },
+    CloneAutomaton {
+        line: usize,
+        column: usize,
+    },
+    FreshState {
+        line: usize,
+        column: usize,
+    },
+    Epsilon {
+        line: usize,
+        column: usize,
+    },
+    StringLit {
+        text: String,
+        line: usize,
+        column: usize,
+    },
+    Ident {
+        name: String,
+        line: usize,
+        column: usize,
+    },
+    IntLit {
+        num: String,
+        line: usize,
+        column: usize,
+    },
+    Comment {
+        text: String,
+        line: usize,
+        column: usize,
+    },
 }
 
 /// Lexes a Quiver source string into a list of tokens.
@@ -222,7 +349,6 @@ impl Token {
     }
 }
 
-
 struct Lexer<'a> {
     source: &'a str,
     chars: Vec<char>,
@@ -263,7 +389,11 @@ impl<'a> Lexer<'a> {
             } else if c == '=' {
                 self.lex_double_arrow(token_line, token_col)?;
             } else if c == '>' {
-                return Err(QuiverError::syntax(token_line, token_col, "Unexpected character '>'"));
+                return Err(QuiverError::syntax(
+                    token_line,
+                    token_col,
+                    "Unexpected character '>'",
+                ));
             } else if c == '"' {
                 self.lex_string(token_line, token_col)?;
             } else {
@@ -331,7 +461,7 @@ impl<'a> Lexer<'a> {
                     line,
                     col,
                     "Unexpected character '-': the assignment is '<-'",
-                ))
+                ));
             }
             _ => {
                 self.tokens.push(Token::Minus { line, column: col });
@@ -370,10 +500,18 @@ impl<'a> Lexer<'a> {
             self.i += 1;
         }
         if self.i >= self.chars.len() {
-            return Err(QuiverError::syntax(line, col, "Unterminated string literal"));
+            return Err(QuiverError::syntax(
+                line,
+                col,
+                "Unterminated string literal",
+            ));
         }
         self.advance_count(1); // consume closing "
-        self.tokens.push(Token::StringLit { text: sb, line, column: col });
+        self.tokens.push(Token::StringLit {
+            text: sb,
+            line,
+            column: col,
+        });
         Ok(())
     }
 
@@ -400,7 +538,11 @@ impl<'a> Lexer<'a> {
             self.advance_count(1);
         }
         let num: String = self.chars[start..self.i].iter().collect();
-        self.tokens.push(Token::IntLit { num, line, column: col });
+        self.tokens.push(Token::IntLit {
+            num,
+            line,
+            column: col,
+        });
     }
 
     fn lex_identifier(&mut self, line: usize, col: usize) -> Result<(), QuiverError> {
@@ -447,47 +589,178 @@ trait WithPos {
 impl WithPos for Token {
     fn with_pos(mut self, line: usize, col: usize) -> Self {
         match &mut self {
-            Token::Lparen { line: l, column: c } => { *l = line; *c = col; }
-            Token::Rparen { line: l, column: c } => { *l = line; *c = col; }
-            Token::LCurly { line: l, column: c } => { *l = line; *c = col; }
-            Token::RCurly { line: l, column: c } => { *l = line; *c = col; }
-            Token::LBracket { line: l, column: c } => { *l = line; *c = col; }
-            Token::RBracket { line: l, column: c } => { *l = line; *c = col; }
-            Token::Comma { line: l, column: c } => { *l = line; *c = col; }
-            Token::Arrow { line: l, column: c } => { *l = line; *c = col; }
-            Token::DoubleArrow { line: l, column: c } => { *l = line; *c = col; }
-            Token::Underscore { line: l, column: c } => { *l = line; *c = col; }
-            Token::DollarSeq { line: l, column: c } => { *l = line; *c = col; }
-            Token::Pipe { line: l, column: c } => { *l = line; *c = col; }
-            Token::Plus { line: l, column: c } => { *l = line; *c = col; }
-            Token::Minus { line: l, column: c } => { *l = line; *c = col; }
-            Token::Assign { line: l, column: c } => { *l = line; *c = col; }
-            Token::Semicolon { line: l, column: c } => { *l = line; *c = col; }
-            Token::Fn { line: l, column: c } => { *l = line; *c = col; }
-            Token::When { line: l, column: c } => { *l = line; *c = col; }
-            Token::BoolTrue { line: l, column: c } => { *l = line; *c = col; }
-            Token::BoolFalse { line: l, column: c } => { *l = line; *c = col; }
-            Token::Emit { line: l, column: c } => { *l = line; *c = col; }
-            Token::Include { line: l, column: c } => { *l = line; *c = col; }
-            Token::Each { line: l, column: c } => { *l = line; *c = col; }
-            Token::Size { line: l, column: c } => { *l = line; *c = col; }
-            Token::Set { line: l, column: c } => { *l = line; *c = col; }
-            Token::Union { line: l, column: c } => { *l = line; *c = col; }
-            Token::Intersection { line: l, column: c } => { *l = line; *c = col; }
-            Token::Difference { line: l, column: c } => { *l = line; *c = col; }
-            Token::Contains { line: l, column: c } => { *l = line; *c = col; }
-            Token::StateRef { line: l, column: c } => { *l = line; *c = col; }
-            Token::TransitionsFrom { line: l, column: c } => { *l = line; *c = col; }
-            Token::TargetsFrom { line: l, column: c } => { *l = line; *c = col; }
-            Token::SymbolsFrom { line: l, column: c } => { *l = line; *c = col; }
-            Token::IsEmpty { line: l, column: c } => { *l = line; *c = col; }
-            Token::CloneAutomaton { line: l, column: c } => { *l = line; *c = col; }
-            Token::FreshState { line: l, column: c } => { *l = line; *c = col; }
-            Token::Epsilon { line: l, column: c } => { *l = line; *c = col; }
-            Token::StringLit { line: l, column: c, .. } => { *l = line; *c = col; }
-            Token::Ident { line: l, column: c, .. } => { *l = line; *c = col; }
-            Token::IntLit { line: l, column: c, .. } => { *l = line; *c = col; }
-            Token::Comment { line: l, column: c, .. } => { *l = line; *c = col; }
+            Token::Lparen { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Rparen { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::LCurly { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::RCurly { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::LBracket { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::RBracket { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Comma { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Arrow { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::DoubleArrow { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Underscore { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::DollarSeq { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Pipe { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Plus { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Minus { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Assign { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Semicolon { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Fn { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::When { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::BoolTrue { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::BoolFalse { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Emit { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Include { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Each { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Size { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Set { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Union { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Intersection { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Difference { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Contains { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::StateRef { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::TransitionsFrom { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::TargetsFrom { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::SymbolsFrom { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::IsEmpty { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::CloneAutomaton { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::FreshState { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Epsilon { line: l, column: c } => {
+                *l = line;
+                *c = col;
+            }
+            Token::StringLit {
+                line: l, column: c, ..
+            } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Ident {
+                line: l, column: c, ..
+            } => {
+                *l = line;
+                *c = col;
+            }
+            Token::IntLit {
+                line: l, column: c, ..
+            } => {
+                *l = line;
+                *c = col;
+            }
+            Token::Comment {
+                line: l, column: c, ..
+            } => {
+                *l = line;
+                *c = col;
+            }
         }
         self
     }

@@ -25,7 +25,11 @@ pub struct Completion {
 
 impl Completion {
     pub fn new(lane: CompletionLane, word: String, candidates: Vec<CompletionCandidate>) -> Self {
-        Completion { lane, word, candidates }
+        Completion {
+            lane,
+            word,
+            candidates,
+        }
     }
 }
 

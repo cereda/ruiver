@@ -63,7 +63,13 @@ pub fn run() {
         None => {
             println!("Quiver: a term rewriting language for adaptive automata");
         }
-        Some(Commands::Run { input, symbols, trace, nondet, max_steps }) => {
+        Some(Commands::Run {
+            input,
+            symbols,
+            trace,
+            nondet,
+            max_steps,
+        }) => {
             let source = match std::fs::read_to_string(&input) {
                 Ok(s) => s,
                 Err(e) => {
@@ -75,7 +81,11 @@ pub fn run() {
                 .parent()
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_else(|| ".".to_string());
-            let input_opt = if symbols.is_empty() { None } else { Some(symbols) };
+            let input_opt = if symbols.is_empty() {
+                None
+            } else {
+                Some(symbols)
+            };
             match run_quiver(
                 &source,
                 input_opt.as_deref(),
@@ -86,7 +96,11 @@ pub fn run() {
                 nondet,
             ) {
                 Ok(result) => {
-                    if result { println!("true") } else { println!("false") }
+                    if result {
+                        println!("true")
+                    } else {
+                        println!("false")
+                    }
                 }
                 Err(e) => {
                     eprintln!("error: {}", e);
@@ -111,10 +125,12 @@ pub fn run() {
                     println!("Program: {}", input);
                     println!("  top-level rules: {}", body.rules.len());
                     println!("  strategies: {}", body.strategies.len());
-                    println!("  active strategy: {} ({}, {} rules)",
+                    println!(
+                        "  active strategy: {} ({}, {} rules)",
                         body.active_strategy.label,
                         format!("{:?}", body.active_strategy.kind).to_lowercase(),
-                        body.active_strategy.rules.len());
+                        body.active_strategy.rules.len()
+                    );
                 }
                 Err(e) => {
                     eprintln!("error: {}", e);

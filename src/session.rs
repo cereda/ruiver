@@ -60,7 +60,7 @@ impl QuiverSession {
                 return vec![ReportLine::with_kind(
                     format!("error loading {}: {}", path, e),
                     LineKind::Failure,
-                )]
+                )];
             }
         };
         let base_dir = std::path::Path::new(path)
@@ -100,7 +100,9 @@ impl QuiverSession {
     pub fn set_strategy(&mut self, spec: &str) -> Vec<ReportLine> {
         let parts: Vec<&str> = spec.split_whitespace().collect();
         if parts.is_empty() {
-            return vec![ReportLine::new("usage: :strategy <first|all|repeat [max N]>")];
+            return vec![ReportLine::new(
+                "usage: :strategy <first|all|repeat [max N]>",
+            )];
         }
         let kind = match parts[0] {
             "first" => StrategyKind::First,
@@ -110,26 +112,39 @@ impl QuiverSession {
                 return vec![ReportLine::new(format!(
                     "unknown strategy kind '{}' (use first/all/repeat)",
                     other
-                ))]
+                ))];
             }
         };
         let mut max_iter = crate::model::DEFAULT_MAX_ITERATIONS;
         if parts.len() >= 3 && parts[1] == "max" {
-            max_iter = parts[2].parse().unwrap_or(crate::model::DEFAULT_MAX_ITERATIONS);
+            max_iter = parts[2]
+                .parse()
+                .unwrap_or(crate::model::DEFAULT_MAX_ITERATIONS);
         }
-        let rules = self.program.as_ref().map(|p| p.rules.clone()).unwrap_or_default();
+        let rules = self
+            .program
+            .as_ref()
+            .map(|p| p.rules.clone())
+            .unwrap_or_default();
         self.chosen = Some(Strategy {
             label: "repl".to_string(),
             kind,
             max_iterations: max_iter,
             rules,
         });
-        vec![ReportLine::new(format!("strategy set to {:?} (maxIterations={})", kind, max_iter))]
+        vec![ReportLine::new(format!(
+            "strategy set to {:?} (maxIterations={})",
+            kind, max_iter
+        ))]
     }
 
     pub fn set_trace(&mut self, enabled: bool) -> Vec<ReportLine> {
         self.trace = enabled;
-        vec![ReportLine::new(if enabled { "trace enabled" } else { "trace disabled" })]
+        vec![ReportLine::new(if enabled {
+            "trace enabled"
+        } else {
+            "trace disabled"
+        })]
     }
 
     pub fn set_nondet(&mut self, enabled: bool) -> Vec<ReportLine> {
@@ -153,14 +168,22 @@ impl QuiverSession {
     pub fn recognize(&self, input: Option<&str>) -> Vec<ReportLine> {
         let prog = match self.summary() {
             Some(p) => p,
-            None => return vec![ReportLine::with_kind(NO_PROGRAM.to_string(), LineKind::Failure)],
+            None => {
+                return vec![ReportLine::with_kind(
+                    NO_PROGRAM.to_string(),
+                    LineKind::Failure,
+                )];
+            }
         };
         let symbols = match input {
             Some(line) => tokenize_input(line),
             None => match prog.header.input.clone() {
                 Some(s) => s,
                 None => {
-                    return vec![ReportLine::with_kind(NO_INPUT.to_string(), LineKind::Failure)]
+                    return vec![ReportLine::with_kind(
+                        NO_INPUT.to_string(),
+                        LineKind::Failure,
+                    )];
                 }
             },
         };
@@ -183,7 +206,10 @@ impl QuiverSession {
         };
         match result {
             Ok(r) => vec![verdict(r)],
-            Err(e) => vec![ReportLine::with_kind(format!("error: {}", e), LineKind::Failure)],
+            Err(e) => vec![ReportLine::with_kind(
+                format!("error: {}", e),
+                LineKind::Failure,
+            )],
         }
     }
 
@@ -226,7 +252,11 @@ impl ProgramSummary {
 pub fn verdict(result: bool) -> ReportLine {
     ReportLine::with_kind(
         if result { "true" } else { "false" }.to_string(),
-        if result { LineKind::Recognized } else { LineKind::Rejected },
+        if result {
+            LineKind::Recognized
+        } else {
+            LineKind::Rejected
+        },
     )
 }
 
@@ -238,12 +268,7 @@ fn tokenize_input(line: &str) -> Vec<String> {
     for c in line.chars() {
         if c == '"' {
             in_quotes = !in_quotes;
-        } else if c == ',' && !in_quotes {
-            if !cur.is_empty() {
-                symbols.push(cur.clone());
-                cur.clear();
-            }
-        } else if c.is_whitespace() && !in_quotes {
+        } else if (c == ',' || c.is_whitespace()) && !in_quotes {
             if !cur.is_empty() {
                 symbols.push(cur.clone());
                 cur.clear();
@@ -353,7 +378,11 @@ impl QuiverSession {
                 finished: false,
             },
             "recognize" => ReplResult {
-                lines: self.recognize(if arg.is_empty() { None } else { Some(arg.as_str()) }),
+                lines: self.recognize(if arg.is_empty() {
+                    None
+                } else {
+                    Some(arg.as_str())
+                }),
                 finished: false,
             },
             "reset" => ReplResult {
@@ -402,11 +431,20 @@ fn command_argument_of(line: &str) -> String {
 
 fn repl_help() -> Vec<ReportLine> {
     let commands = &[
-        (":load <file.quiver>", "load a Quiver source file (rules + FSM header)"),
+        (
+            ":load <file.quiver>",
+            "load a Quiver source file (rules + FSM header)",
+        ),
         (":rules", "list the currently loaded rules"),
-        (":strategy <kind>", "set rewriting strategy (first / all / repeat [max N])"),
+        (
+            ":strategy <kind>",
+            "set rewriting strategy (first / all / repeat [max N])",
+        ),
         (":trace on|off", "enable/disable step tracing"),
-        (":nondet on|off", "enable/disable non-deterministic recognition"),
+        (
+            ":nondet on|off",
+            "enable/disable non-deterministic recognition",
+        ),
         (":step <input>", "recognize input and print trace"),
         (":recognize [<input>]", "recognize input (print true/false)"),
         (":reset", "clear all rules and the automaton"),

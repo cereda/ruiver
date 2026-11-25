@@ -121,36 +121,17 @@ pub fn run() {
                 }
             }
         }
-        Some(Commands::Inspect { input }) => {
-            let source = match std::fs::read_to_string(&input) {
-                Ok(s) => s,
-                Err(e) => {
-                    eprintln!("error: {}", e);
-                    std::process::exit(1);
-                }
-            };
-            let base_dir = std::path::Path::new(&input)
-                .parent()
-                .map(|p| p.to_string_lossy().to_string())
-                .unwrap_or_else(|| ".".to_string());
-            match crate::program::load_body(&source, &base_dir, Some(&input)) {
-                Ok(body) => {
-                    println!("Program: {}", input);
-                    println!("  top-level rules: {}", body.rules.len());
-                    println!("  strategies: {}", body.strategies.len());
-                    println!(
-                        "  active strategy: {} ({}, {} rules)",
-                        body.active_strategy.label,
-                        format!("{:?}", body.active_strategy.kind).to_lowercase(),
-                        body.active_strategy.rules.len()
-                    );
-                }
-                Err(e) => {
-                    eprintln!("error: {}", e);
-                    std::process::exit(1);
+        Some(Commands::Inspect { input }) => match crate::program::load_program(&input) {
+            Ok(summary) => {
+                for line in crate::program::inspect_report(&summary) {
+                    println!("{}", line.text);
                 }
             }
-        }
+            Err(failure) => {
+                eprintln!("error: {}", failure.detail);
+                std::process::exit(1);
+            }
+        },
         Some(Commands::Repl { load }) => {
             crate::repl::run_repl_with_load(load.as_deref());
         }

@@ -426,10 +426,35 @@ pub enum ClauseRight {
 pub enum StrategyKind {
     /// Try rules in source order; the first match fires once (default).
     First,
+
     /// Fire every rule whose pattern matches the subject.
     All,
+
     /// Keep re-applying the first matching rule until no rule matches or max_iterations is reached.
     Repeat,
+}
+
+impl StrategyKind {
+    /// The name of the kind, as the reports show it.
+    ///
+    /// The name is the one of the enumeration of the reference implementation:
+    /// `FIRST`, `ALL` and `REPEAT`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::model::StrategyKind;
+    ///
+    /// assert_eq!(StrategyKind::First.name(), "FIRST");
+    /// assert_eq!(StrategyKind::Repeat.name(), "REPEAT");
+    /// ```
+    pub fn name(&self) -> &'static str {
+        match self {
+            StrategyKind::First => "FIRST",
+            StrategyKind::All => "ALL",
+            StrategyKind::Repeat => "REPEAT",
+        }
+    }
 }
 
 /// A named group of rewrite rules with an associated strategy kind.

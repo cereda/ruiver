@@ -9,7 +9,7 @@
 
 use crate::colour::{LineKind, ReportLine};
 use crate::model::*;
-use crate::program::load_body;
+use crate::program::{ProgramSummary, load_program, load_report, rules_report};
 
 const NO_PROGRAM: &str = "no automaton/strategy loaded; use :load <file.quiver> first";
 const NO_INPUT: &str = "the program declares no input; give one on the command line";
@@ -30,44 +30,6 @@ pub struct QuiverSession {
 
     /// Maximum number of steps.
     pub max_steps: u64,
-}
-
-/// The summary of the program a session holds.
-#[derive(Debug, Clone)]
-pub struct ProgramSummary {
-    /// The path of the file the program was loaded from.
-    pub path: String,
-
-    /// The top-level rules of the program, in source order.
-    pub rules: Vec<Rule>,
-
-    /// The strategies the program declares, in source order.
-    pub strategies: Vec<Strategy>,
-
-    /// The strategy the run consults.
-    pub active_strategy: Strategy,
-
-    /// The automaton the header declares.
-    pub automaton: Automaton,
-
-    /// The facts of the header of the automaton.
-    pub header: HeaderFacts,
-}
-
-/// The facts of the header of an automaton.
-#[derive(Debug, Clone)]
-pub struct HeaderFacts {
-    /// Whether the program declares a header at all.
-    pub present: bool,
-
-    /// The name of the initial state, when the header declares one.
-    pub start: Option<String>,
-
-    /// The names of the accepting states.
-    pub accepting: Vec<String>,
-
-    /// The input the run recognizes, when the header declares one.
-    pub input: Option<Vec<String>>,
 }
 
 impl QuiverSession {
@@ -92,38 +54,20 @@ impl QuiverSession {
     }
 
     /// Loads a Quiver file.
+    ///
+    /// The load either succeeds and replaces the state of the session, or it
+    /// fails and leaves the previous state untouched.
     pub fn load(&mut self, path: &str) -> Vec<ReportLine> {
-        let source = match std::fs::read_to_string(path) {
-            Ok(s) => s,
-            Err(e) => {
-                return vec![ReportLine::with_kind(
-                    format!("error loading {}: {}", path, e),
-                    LineKind::Failure,
-                )];
-            }
-        };
-        let base_dir = std::path::Path::new(path)
-            .parent()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|| ".".to_string());
-        match load_body(&source, &base_dir, Some(path)) {
-            Ok(body) => {
-                let header = header_facts(&body);
-                self.program = Some(ProgramSummary {
-                    path: path.to_string(),
-                    rules: body.rules.clone(),
-                    strategies: body.strategies.clone(),
-                    active_strategy: body.active_strategy.clone(),
-                    automaton: body.automaton.clone(),
-                    header,
-                });
-                self.chosen = None;
-                load_report(self.program.as_ref().unwrap())
-            }
-            Err(e) => vec![ReportLine::with_kind(
-                format!("error loading {}: {}", path, e),
+        match load_program(path) {
+            Err(failure) => vec![ReportLine::with_kind(
+                format!("error loading {}: {}", failure.path, failure.detail),
                 LineKind::Failure,
             )],
+            Ok(summary) => {
+                self.program = Some(summary.clone());
+                self.chosen = None;
+                load_report(&summary)
+            }
         }
     }
 
@@ -299,32 +243,18 @@ impl QuiverSession {
     /// assert_eq!(session.rules_report()[0].text, "(no rules loaded)");
     /// ```
     pub fn rules_report(&self) -> Vec<ReportLine> {
-        let prog = match self.summary() {
-            Some(p) => p,
-            None => return vec![ReportLine::new("(no rules loaded)")],
-        };
-        let mut lines = vec![ReportLine::new(format!(
-            "Loaded rules ({}):",
-            prog.active_strategy.rules.len()
-        ))];
-        for (i, rule) in prog.active_strategy.rules.iter().enumerate() {
-            lines.push(ReportLine::new(format!(
-                "  [{}] {} => {{ {} clause(s) }}",
-                i,
-                crate::interpreter::expr_to_string(&rule.pattern),
-                rule.clauses.len()
-            )));
+        match self.summary() {
+            None => vec![ReportLine::new("(no rules loaded)")],
+            Some(summary) => rules_report(&summary),
         }
-        lines.push(ReportLine::new(format!(
-            "Active strategy: {:?} ({} rules)",
-            prog.active_strategy.kind,
-            prog.active_strategy.rules.len()
-        )));
-        lines
     }
 }
 
 impl ProgramSummary {
+    /// A copy of the summary with another active strategy.
+    ///
+    /// The method is how the session shows the strategy the user chose without
+    /// touching the program it holds.
     fn clone_with_strategy(&self, active: Strategy) -> ProgramSummary {
         ProgramSummary {
             active_strategy: active,
@@ -377,51 +307,6 @@ fn tokenize_input(line: &str) -> Vec<String> {
         symbols.push(cur);
     }
     symbols
-}
-
-fn header_facts(body: &crate::program::LoadedProgram) -> HeaderFacts {
-    let present = body.fsm.is_some();
-    let (start, accepting, input) = match &body.fsm {
-        Some(crate::parser::Decl::Fsm {
-            start,
-            accepting,
-            input,
-            ..
-        }) => (Some(start.clone()), accepting.clone(), input.clone()),
-        _ => (None, Vec::new(), None),
-    };
-    HeaderFacts {
-        present,
-        start,
-        accepting,
-        input,
-    }
-}
-
-fn load_report(summary: &ProgramSummary) -> Vec<ReportLine> {
-    let mut lines = vec![ReportLine::new(format!(
-        "Loaded {}: {} rule(s), {} strategy(ies)",
-        summary.path,
-        summary.rules.len(),
-        summary.strategies.len()
-    ))];
-    if let Some(start) = &summary.header.start {
-        lines.push(ReportLine::new(format!(
-            "  FSM: start={}, accepting={}",
-            start,
-            summary.header.accepting.join(",")
-        )));
-    }
-    lines.push(ReportLine::new(format!(
-        "  input: {}",
-        summary
-            .header
-            .input
-            .as_ref()
-            .map(|s| format!("{} symbol(s): {}", s.len(), s.join(", ")))
-            .unwrap_or_else(|| "(none declared; give one on the command line)".to_string())
-    )));
-    lines
 }
 
 /// The outcome of executing one line at the session.

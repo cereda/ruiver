@@ -15,8 +15,20 @@ const BANNER: &[&str] = &[
 pub fn run_repl_with_load(load: Option<&str>) {
     let mut session = QuiverSession::new();
     let palette = Palette::new(crate::colour::standard_output_paints());
-    println!("{}", palette.paint(&ReportLine::with_kind(BANNER[0].to_string(), LineKind::Banner)));
-    println!("{}", palette.paint(&ReportLine::with_kind(BANNER[1].to_string(), LineKind::Banner)));
+    println!(
+        "{}",
+        palette.paint(&ReportLine::with_kind(
+            BANNER[0].to_string(),
+            LineKind::Banner
+        ))
+    );
+    println!(
+        "{}",
+        palette.paint(&ReportLine::with_kind(
+            BANNER[1].to_string(),
+            LineKind::Banner
+        ))
+    );
 
     if let Some(path) = load {
         for r in session.load(path) {

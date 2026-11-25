@@ -54,7 +54,7 @@ impl Label {
 /// True when the name of a symbol is written bare in a program.
 pub fn is_plain_symbol_name(name: &str) -> bool {
     !name.is_empty()
-        && name.chars().next().map_or(false, |c| c.is_ascii_alphabetic())
+        && name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         && name != Label::INTERNAL_NAME
 }
@@ -211,7 +211,11 @@ pub fn value_to_string(v: &Value) -> String {
         }
         Value::IntVal { n } => n.to_string(),
         Value::BoolVal { b } => {
-            if *b { "true".to_string() } else { "false".to_string() }
+            if *b {
+                "true".to_string()
+            } else {
+                "false".to_string()
+            }
         }
         Value::Func { params, .. } => {
             format!("<fn {} => ...>", params.join(","))
@@ -267,13 +271,7 @@ impl Automaton {
     }
 
     /// Appends a transition, registering both endpoints as states.
-    pub fn add_transition(
-        &mut self,
-        from: &str,
-        label: Label,
-        to: &str,
-        value: Value,
-    ) {
+    pub fn add_transition(&mut self, from: &str, label: Label, to: &str, value: Value) {
         self.states.insert(from.to_string());
         self.states.insert(to.to_string());
         self.transitions.push(Transition {
@@ -286,7 +284,14 @@ impl Automaton {
 
     /// Appends a transition that reacts to a literal symbol.
     pub fn add_transition_symbol(&mut self, from: &str, symbol: &str, to: &str, value: Value) {
-        self.add_transition(from, Label::Symbol { name: symbol.to_string() }, to, value);
+        self.add_transition(
+            from,
+            Label::Symbol {
+                name: symbol.to_string(),
+            },
+            to,
+            value,
+        );
     }
 
     /// Mints a fresh state: a name the automaton does not know yet.
@@ -408,7 +413,10 @@ pub enum Expr {
     BoolLit { b: bool },
 
     /// Function abstraction: `fn p1, p2 => body`.
-    Fun { params: Vec<String>, body: Box<Expr> },
+    Fun {
+        params: Vec<String>,
+        body: Box<Expr>,
+    },
 
     /// Function application: `fn(arg)`.
     App { fn_: Box<Expr>, arg: Box<Expr> },
@@ -464,6 +472,8 @@ impl Expr {
 
     /// Builds a symbol from a string.
     pub fn sym(name: &str) -> Expr {
-        Expr::Sym { name: name.to_string() }
+        Expr::Sym {
+            name: name.to_string(),
+        }
     }
 }

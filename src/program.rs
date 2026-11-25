@@ -3,11 +3,9 @@
 //! Program loading and the top-level [runQuiver] entry point.
 
 use crate::error::{QuiverError, RuntimeError};
-use crate::interpreter::{
-    check_epsilon_cycles, recognize, recognize_nondet,
-};
+use crate::interpreter::{check_epsilon_cycles, recognize, recognize_nondet};
 use crate::model::*;
-use crate::parser::{parse_source, Decl};
+use crate::parser::{Decl, parse_source};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,18 +29,27 @@ pub fn load_body(
         Decl::Fsm { .. } => Some(d.clone()),
         _ => None,
     });
-    let rules: Vec<Rule> = resolved.iter().filter_map(|d| match d {
-        Decl::RuleDecl { rule } => Some(rule.clone()),
-        _ => None,
-    }).collect();
-    let strategies: Vec<Strategy> = resolved.iter().filter_map(|d| match d {
-        Decl::StrategyDecl { strategy } => Some(strategy.clone()),
-        _ => None,
-    }).collect();
-    let active = fsm.as_ref().and_then(|f| match f {
-        Decl::Fsm { strategy_label, .. } => strategy_label.clone(),
-        _ => None,
-    }).and_then(|label| strategies.iter().rev().find(|s| s.label == label).cloned())
+    let rules: Vec<Rule> = resolved
+        .iter()
+        .filter_map(|d| match d {
+            Decl::RuleDecl { rule } => Some(rule.clone()),
+            _ => None,
+        })
+        .collect();
+    let strategies: Vec<Strategy> = resolved
+        .iter()
+        .filter_map(|d| match d {
+            Decl::StrategyDecl { strategy } => Some(strategy.clone()),
+            _ => None,
+        })
+        .collect();
+    let active = fsm
+        .as_ref()
+        .and_then(|f| match f {
+            Decl::Fsm { strategy_label, .. } => strategy_label.clone(),
+            _ => None,
+        })
+        .and_then(|label| strategies.iter().rev().find(|s| s.label == label).cloned())
         .unwrap_or_else(|| Strategy {
             label: "default".to_string(),
             kind: StrategyKind::First,
@@ -101,7 +108,11 @@ pub fn resolve_includes(
                     .map_err(|e| QuiverError::syntax(0, 0, format!("Cannot read file: {}", e)))?;
                 let included_decls = parse_source(&included_source)?;
                 chain.insert(resolved_path.clone());
-                let sub_base = resolved_file.parent().unwrap_or(Path::new(".")).to_string_lossy().to_string();
+                let sub_base = resolved_file
+                    .parent()
+                    .unwrap_or(Path::new("."))
+                    .to_string_lossy()
+                    .to_string();
                 let mut sub = resolve_includes(included_decls, &sub_base, included, chain)?;
                 chain.remove(&resolved_path);
                 result.append(&mut sub);
@@ -114,9 +125,9 @@ pub fn resolve_includes(
 
 /// The canonical path of a file.
 fn canonical_path(path: &Path) -> String {
-    path.canonicalize().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| {
-        path.to_string_lossy().to_string()
-    })
+    path.canonicalize()
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|_| path.to_string_lossy().to_string())
 }
 
 /// Builds the automaton declared by an FSM header.
@@ -132,7 +143,10 @@ pub fn build_automaton(fsm: Option<&Decl>) -> Result<Automaton, QuiverError> {
         transitions: Vec::new(),
         fresh_counter: 0,
     };
-    if let Some(Decl::Fsm { accepting, mapping, .. }) = fsm {
+    if let Some(Decl::Fsm {
+        accepting, mapping, ..
+    }) = fsm
+    {
         for a in accepting {
             automaton.accepting.insert(a.clone());
             automaton.states.insert(a.clone());
@@ -144,7 +158,8 @@ pub fn build_automaton(fsm: Option<&Decl>) -> Result<Automaton, QuiverError> {
                 &BTreeMap::new(),
                 &start,
                 &mut automaton,
-            ).map_err(|e| QuiverError::syntax(0, 0, format!("{}", e)))?;
+            )
+            .map_err(|e| QuiverError::syntax(0, 0, format!("{}", e)))?;
             automaton.add_transition(&entry.from, entry.label, &entry.to, value);
         }
     }
@@ -167,27 +182,68 @@ pub fn mapping_entry(arrow: &Expr) -> Result<MappingEntry, QuiverError> {
             let from_pair = match left.as_ref() {
                 Expr::Pair { left, right } => Some((left, right)),
                 _ => None,
-            }.ok_or_else(|| QuiverError::syntax(0, 0, "Invalid FSM mapping: expected (state, symbol) -> (state, value)"))?;
+            }
+            .ok_or_else(|| {
+                QuiverError::syntax(
+                    0,
+                    0,
+                    "Invalid FSM mapping: expected (state, symbol) -> (state, value)",
+                )
+            })?;
             let to_pair = match right.as_ref() {
                 Expr::Pair { left, right } => Some((left, right)),
                 _ => None,
-            }.ok_or_else(|| QuiverError::syntax(0, 0, "Invalid FSM mapping: expected (state, symbol) -> (state, value)"))?;
+            }
+            .ok_or_else(|| {
+                QuiverError::syntax(
+                    0,
+                    0,
+                    "Invalid FSM mapping: expected (state, symbol) -> (state, value)",
+                )
+            })?;
             let from = match from_pair.0.as_ref() {
                 Expr::Sym { name } => name.clone(),
-                _ => return Err(QuiverError::syntax(0, 0, "Invalid FSM mapping: expected a state")),
+                _ => {
+                    return Err(QuiverError::syntax(
+                        0,
+                        0,
+                        "Invalid FSM mapping: expected a state",
+                    ));
+                }
             };
             let label = match from_pair.1.as_ref() {
                 Expr::Epsilon => Label::Internal,
                 Expr::Sym { name } => Label::Symbol { name: name.clone() },
-                _ => return Err(QuiverError::syntax(0, 0, "Invalid FSM mapping: expected a symbol")),
+                _ => {
+                    return Err(QuiverError::syntax(
+                        0,
+                        0,
+                        "Invalid FSM mapping: expected a symbol",
+                    ));
+                }
             };
             let to = match to_pair.0.as_ref() {
                 Expr::Sym { name } => name.clone(),
-                _ => return Err(QuiverError::syntax(0, 0, "Invalid FSM mapping: expected a state")),
+                _ => {
+                    return Err(QuiverError::syntax(
+                        0,
+                        0,
+                        "Invalid FSM mapping: expected a state",
+                    ));
+                }
             };
-            Ok(MappingEntry { from, label, to, value: (**to_pair.1).clone() })
+            Ok(MappingEntry {
+                from,
+                label,
+                to,
+                value: (**to_pair.1).clone(),
+            })
         }
-        _ => Err(QuiverError::syntax(0, 0, "Invalid FSM mapping: expected an arrow")),
+        _ => Err(QuiverError::syntax(
+            0,
+            0,
+            "Invalid FSM mapping: expected an arrow",
+        )),
     }
 }
 
@@ -215,7 +271,7 @@ pub fn run_quiver(
                     0,
                     0,
                     "the program declares no input; give one on the command line",
-                ))
+                ));
             }
         },
     };

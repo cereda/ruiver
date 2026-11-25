@@ -34,30 +34,28 @@ pub fn match_term(expr: &Expr, subject: &Value, env: &Env) -> Option<Env> {
         Expr::Arrow { left, right } => match_pair(left, right, subject, env),
         Expr::Plus { .. } => None,
         Expr::Minus { .. } => None,
-        Expr::Bind { var_name, expr: inner } => {
-            match_term(inner, subject, env)?.into_iter().map(|(k, v)| (k, v)).collect::<Env>().get(var_name);
+        Expr::Bind {
+            var_name,
+            expr: inner,
+        } => {
+            match_term(inner, subject, env)?
+                .into_iter()
+                .collect::<Env>()
+                .get(var_name);
             let mut env2 = match_term(inner, subject, env)?;
             env2.insert(var_name.clone(), subject.clone());
             Some(env2)
         }
         Expr::IntLit { n } => {
             if let Value::IntVal { n: sn } = subject {
-                if sn == n {
-                    Some(env.clone())
-                } else {
-                    None
-                }
+                if sn == n { Some(env.clone()) } else { None }
             } else {
                 None
             }
         }
         Expr::BoolLit { b } => {
             if let Value::BoolVal { b: sb } = subject {
-                if *sb == *b {
-                    Some(env.clone())
-                } else {
-                    None
-                }
+                if *sb == *b { Some(env.clone()) } else { None }
             } else {
                 None
             }
@@ -165,8 +163,13 @@ pub fn eval_expr(
     automaton: &mut Automaton,
 ) -> Result<Value, RuntimeError> {
     match expr {
-        Expr::Sym { name } => Ok(env.get(name).cloned().unwrap_or_else(|| Value::symbol(name))),
-        Expr::Epsilon => Ok(Value::Symbol { label: Label::Internal }),
+        Expr::Sym { name } => Ok(env
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| Value::symbol(name))),
+        Expr::Epsilon => Ok(Value::Symbol {
+            label: Label::Internal,
+        }),
         Expr::Pair { left, right } => Ok(Value::Pair {
             left: Box::new(eval_expr(left, env, current_state, automaton)?),
             right: Box::new(eval_expr(right, env, current_state, automaton)?),
@@ -188,10 +191,18 @@ pub fn eval_expr(
             let lv = eval_expr(left, env, current_state, automaton)?;
             let rv = eval_expr(right, env, current_state, automaton)?;
             let l = lv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(0, 0, "arithmetic operation over a value that is not an integer")
+                RuntimeError::quiver(
+                    0,
+                    0,
+                    "arithmetic operation over a value that is not an integer",
+                )
             })?;
             let r = rv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(0, 0, "arithmetic operation over a value that is not an integer")
+                RuntimeError::quiver(
+                    0,
+                    0,
+                    "arithmetic operation over a value that is not an integer",
+                )
             })?;
             Ok(Value::IntVal { n: l + r })
         }
@@ -199,10 +210,18 @@ pub fn eval_expr(
             let lv = eval_expr(left, env, current_state, automaton)?;
             let rv = eval_expr(right, env, current_state, automaton)?;
             let l = lv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(0, 0, "arithmetic operation over a value that is not an integer")
+                RuntimeError::quiver(
+                    0,
+                    0,
+                    "arithmetic operation over a value that is not an integer",
+                )
             })?;
             let r = rv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(0, 0, "arithmetic operation over a value that is not an integer")
+                RuntimeError::quiver(
+                    0,
+                    0,
+                    "arithmetic operation over a value that is not an integer",
+                )
             })?;
             Ok(Value::IntVal { n: l - r })
         }
@@ -215,7 +234,13 @@ pub fn eval_expr(
             let f = eval_expr(fn_, env, current_state, automaton)?;
             let func = match f {
                 Value::Func { .. } => f,
-                _ => return Err(RuntimeError::quiver(0, 0, "Cannot apply a non-function value")),
+                _ => {
+                    return Err(RuntimeError::quiver(
+                        0,
+                        0,
+                        "Cannot apply a non-function value",
+                    ));
+                }
             };
             eval_application(&func, arg, env, current_state, automaton)
         }
@@ -224,17 +249,28 @@ pub fn eval_expr(
             println!("{}", value_to_string(&v));
             Ok(v)
         }
-        Expr::Bind { .. } => Err(RuntimeError::quiver(0, 0, "A binding is only allowed in a pattern")),
+        Expr::Bind { .. } => Err(RuntimeError::quiver(
+            0,
+            0,
+            "A binding is only allowed in a pattern",
+        )),
         Expr::Wildcard => Ok(Value::symbol("_")),
         Expr::StateRef => Ok(Value::symbol(current_state)),
-        Expr::TransitionsFrom { state } => eval_transitions_from(state, env, current_state, automaton),
-        Expr::TargetsFrom { .. } | Expr::SymbolsFrom { .. } | Expr::IsEmpty { .. } | Expr::Size { .. } => {
-            eval_inspection(expr, env, current_state, automaton)
+        Expr::TransitionsFrom { state } => {
+            eval_transitions_from(state, env, current_state, automaton)
         }
-        Expr::Set { .. } | Expr::Union { .. } | Expr::Intersection { .. } | Expr::Difference { .. } | Expr::Contains { .. } => {
-            eval_set_primitive(expr, env, current_state, automaton)
-        }
-        Expr::CloneAutomaton => Ok(Value::Automaton { automaton: automaton.clone_automaton() }),
+        Expr::TargetsFrom { .. }
+        | Expr::SymbolsFrom { .. }
+        | Expr::IsEmpty { .. }
+        | Expr::Size { .. } => eval_inspection(expr, env, current_state, automaton),
+        Expr::Set { .. }
+        | Expr::Union { .. }
+        | Expr::Intersection { .. }
+        | Expr::Difference { .. }
+        | Expr::Contains { .. } => eval_set_primitive(expr, env, current_state, automaton),
+        Expr::CloneAutomaton => Ok(Value::Automaton {
+            automaton: automaton.clone_automaton(),
+        }),
         Expr::FreshState => {
             let mut automaton = automaton.clone_automaton();
             let name = automaton.fresh_state();
@@ -252,17 +288,21 @@ fn eval_transitions_from(
     let state_val = eval_expr(state, env, current_state, automaton)?;
     let state_name = match &state_val {
         Value::Symbol { label } => label.text(),
-        _ => return Err(RuntimeError::quiver(0, 0, "transitions-from expects a state symbol")),
+        _ => {
+            return Err(RuntimeError::quiver(
+                0,
+                0,
+                "transitions-from expects a state symbol",
+            ));
+        }
     };
     let trans: Vec<Value> = automaton
         .transitions
         .iter()
         .filter(|t| t.from == state_name)
-        .map(|t| {
-            Value::Pair {
-                left: Box::new(Value::symbol(&t.label.text())),
-                right: Box::new(Value::symbol(&t.to)),
-            }
+        .map(|t| Value::Pair {
+            left: Box::new(Value::symbol(&t.label.text())),
+            right: Box::new(Value::symbol(&t.to)),
         })
         .collect();
     Ok(Value::Seq { items: trans })
@@ -288,7 +328,11 @@ fn eval_set_primitive(
                     }
                     Ok(Value::Set { items: seen })
                 }
-                _ => Err(RuntimeError::quiver(0, 0, "set expects a sequence or a set value")),
+                _ => Err(RuntimeError::quiver(
+                    0,
+                    0,
+                    "set expects a sequence or a set value",
+                )),
             }
         }
         Expr::Union { left, right } => {
@@ -305,26 +349,34 @@ fn eval_set_primitive(
         Expr::Intersection { left, right } => {
             let l = eval_set(left, env, current_state, automaton, "intersection")?;
             let r = eval_set(right, env, current_state, automaton, "intersection")?;
-            let items: Vec<Value> = l.into_iter().filter(|item| r.iter().any(|s| s == item)).collect();
+            let items: Vec<Value> = l
+                .into_iter()
+                .filter(|item| r.iter().any(|s| s == item))
+                .collect();
             Ok(Value::Set { items })
         }
         Expr::Difference { left, right } => {
             let l = eval_set(left, env, current_state, automaton, "difference")?;
             let r = eval_set(right, env, current_state, automaton, "difference")?;
-            let items: Vec<Value> = l.into_iter().filter(|item| !r.iter().any(|s| s == item)).collect();
+            let items: Vec<Value> = l
+                .into_iter()
+                .filter(|item| !r.iter().any(|s| s == item))
+                .collect();
             Ok(Value::Set { items })
         }
         Expr::Contains { set, element } => {
             let members = eval_set(set, env, current_state, automaton, "contains")?;
             let element = eval_expr(element, env, current_state, automaton)?;
-            Ok(Value::BoolVal { b: members.iter().any(|s| s == &element) })
+            Ok(Value::BoolVal {
+                b: members.iter().any(|s| s == &element),
+            })
         }
         _ => Err(RuntimeError::quiver(0, 0, "Not a set primitive")),
     }
 }
 
-fn eval_set<'a>(
-    expr: &'a Expr,
+fn eval_set(
+    expr: &Expr,
     env: &Env,
     current_state: &str,
     automaton: &mut Automaton,
@@ -333,7 +385,11 @@ fn eval_set<'a>(
     let value = eval_expr(expr, env, current_state, automaton)?;
     match value {
         Value::Set { items } => Ok(items),
-        _ => Err(RuntimeError::quiver(0, 0, format!("{} expects a set value", primitive))),
+        _ => Err(RuntimeError::quiver(
+            0,
+            0,
+            format!("{} expects a set value", primitive),
+        )),
     }
 }
 
@@ -383,7 +439,13 @@ fn eval_inspection(
             let empty = match value {
                 Value::Seq { items } => items.is_empty(),
                 Value::Set { items } => items.is_empty(),
-                _ => return Err(RuntimeError::quiver(0, 0, "is-empty expects a sequence or a set value")),
+                _ => {
+                    return Err(RuntimeError::quiver(
+                        0,
+                        0,
+                        "is-empty expects a sequence or a set value",
+                    ));
+                }
             };
             Ok(Value::BoolVal { b: empty })
         }
@@ -392,9 +454,17 @@ fn eval_inspection(
             let count = match value {
                 Value::Seq { items } => items.len(),
                 Value::Set { items } => items.len(),
-                _ => return Err(RuntimeError::quiver(0, 0, "size expects a sequence or a set value")),
+                _ => {
+                    return Err(RuntimeError::quiver(
+                        0,
+                        0,
+                        "size expects a sequence or a set value",
+                    ));
+                }
             };
-            Ok(Value::IntVal { n: BigInt::from(count) })
+            Ok(Value::IntVal {
+                n: BigInt::from(count),
+            })
         }
         _ => Err(RuntimeError::quiver(0, 0, "Not an inspection primitive")),
     }
@@ -410,7 +480,11 @@ fn state_name_of(
     let value = eval_expr(expr, env, current_state, automaton)?;
     match &value {
         Value::Symbol { label } => Ok(label.text()),
-        _ => Err(RuntimeError::quiver(0, 0, format!("{} expects a state symbol", primitive))),
+        _ => Err(RuntimeError::quiver(
+            0,
+            0,
+            format!("{} expects a state symbol", primitive),
+        )),
     }
 }
 
@@ -423,15 +497,25 @@ fn eval_application(
     automaton: &mut Automaton,
 ) -> Result<Value, RuntimeError> {
     let func = match f {
-        Value::Func { params, body, env: fenv } => (params, body, fenv),
-        _ => return Err(RuntimeError::quiver(0, 0, "Cannot apply a non-function value")),
+        Value::Func {
+            params,
+            body,
+            env: fenv,
+        } => (params, body, fenv),
+        _ => {
+            return Err(RuntimeError::quiver(
+                0,
+                0,
+                "Cannot apply a non-function value",
+            ));
+        }
     };
     let arg = eval_expr(arg_expr, env, current_state, automaton)?;
     let mut call_env = func.2.clone();
     for (p, a) in func.0.iter().zip(std::iter::once(&arg)) {
         call_env.insert(p.clone(), a.clone());
     }
-    eval_expr(&func.1, &call_env, current_state, automaton)
+    eval_expr(func.1, &call_env, current_state, automaton)
 }
 
 /// The fuel budget of a run: the number of steps it may still take.
@@ -443,11 +527,15 @@ pub struct Fuel {
 
 impl Fuel {
     pub fn new(budget: u64) -> Self {
-        Fuel { budget, remaining: budget, taken: 0 }
+        Fuel {
+            budget,
+            remaining: budget,
+            taken: 0,
+        }
     }
 
     pub fn consume(&mut self) -> Result<(), RuntimeError> {
-        if self.remaining <= 0 {
+        if self.remaining == 0 {
             return Err(RuntimeError::FuelExhausted(format!(
                 "Step budget exhausted after {} steps; possible non-termination. Increase --max-steps.",
                 self.taken
@@ -469,7 +557,10 @@ pub struct StepResult {
 
 impl StepResult {
     pub fn new(next_state: Option<String>) -> Self {
-        StepResult { next_state, accepted: false }
+        StepResult {
+            next_state,
+            accepted: false,
+        }
     }
 }
 /// A single step of the adaptive automaton (deterministic).
@@ -514,11 +605,19 @@ fn step_transition(
 ) -> Result<StepResult, RuntimeError> {
     let subject = Value::Pair {
         left: Box::new(Value::Pair {
-            left: Box::new(Value::Symbol { label: Label::Symbol { name: t.from.clone() } }),
-            right: Box::new(Value::Symbol { label: t.label.clone() }),
+            left: Box::new(Value::Symbol {
+                label: Label::Symbol {
+                    name: t.from.clone(),
+                },
+            }),
+            right: Box::new(Value::Symbol {
+                label: t.label.clone(),
+            }),
         }),
         right: Box::new(Value::Pair {
-            left: Box::new(Value::Symbol { label: Label::Symbol { name: t.to.clone() } }),
+            left: Box::new(Value::Symbol {
+                label: Label::Symbol { name: t.to.clone() },
+            }),
             right: Box::new(t.value.clone()),
         }),
     };
@@ -570,7 +669,9 @@ fn step_transition(
             }
         }
         StrategyKind::Repeat => {
-            let limit = strategy.map(|s| s.max_iterations).unwrap_or(DEFAULT_MAX_ITERATIONS);
+            let limit = strategy
+                .map(|s| s.max_iterations)
+                .unwrap_or(DEFAULT_MAX_ITERATIONS);
             repeat_fire(candidate_rules, &subject, state, automaton, trace, limit)?;
             reresolve_to(automaton, state, label, &t.to)
         }
@@ -593,9 +694,9 @@ fn repeat_fire(
 ) -> Result<(), RuntimeError> {
     let mut iterations = 0;
     while iterations < limit {
-        let fired = candidate_rules.iter().find_map(|rule| {
-            try_fire_rule(rule, subject, state, automaton, trace).ok()
-        });
+        let fired = candidate_rules
+            .iter()
+            .find_map(|rule| try_fire_rule(rule, subject, state, automaton, trace).ok());
         if fired.is_none() {
             break;
         }
@@ -615,9 +716,8 @@ fn try_fire_rule(
     if !type_compatible(&rule.pattern, subject) {
         return Err(RuntimeError::quiver(0, 0, "type incompatible"));
     }
-    let env = match_term(&rule.pattern, subject, &BTreeMap::new()).ok_or_else(|| {
-        RuntimeError::quiver(0, 0, "pattern match failed")
-    })?;
+    let env = match_term(&rule.pattern, subject, &BTreeMap::new())
+        .ok_or_else(|| RuntimeError::quiver(0, 0, "pattern match failed"))?;
     if !guard_passes(rule.guard.as_ref(), &env, state, automaton)? {
         return Err(RuntimeError::quiver(0, 0, "guard failed"));
     }
@@ -677,7 +777,14 @@ fn apply_clauses(
 ) -> Result<BTreeMap<String, Value>, RuntimeError> {
     let mut current_env = env.clone();
     for clause in clauses {
-        current_env = apply_clause(clause, subject, &current_env, automaton, current_state, trace)?;
+        current_env = apply_clause(
+            clause,
+            subject,
+            &current_env,
+            automaton,
+            current_state,
+            trace,
+        )?;
     }
     Ok(current_env)
 }
@@ -699,28 +806,33 @@ fn apply_clause(
             let current_env = match_term(&clause.left, subject, env);
             match current_env {
                 None => Ok(env.clone()),
-                Some(current_env) => {
-                    match &clause.right {
-                        ClauseRight::Wildcard => {
-                            let key = transition_key(
-                                &eval_expr(&clause.left, &current_env, current_state, automaton)?,
-                            );
-                            remove_transition(key, automaton, trace)?;
-                            Ok(current_env)
-                        }
-                        ClauseRight::Rhs { expr } => {
-                            let transitions = transitions(
-                                &eval_expr(expr, &current_env, current_state, automaton)?,
-                            );
-                            insert_transition(&transitions, automaton, trace)?;
-                            Ok(current_env)
-                        }
-                        ClauseRight::Block { clauses } => {
-                            apply_clauses(clauses, subject, &current_env, automaton, current_state, trace)
-                        }
-                        ClauseRight::Sweep { .. } => unreachable!(),
+                Some(current_env) => match &clause.right {
+                    ClauseRight::Wildcard => {
+                        let key = transition_key(&eval_expr(
+                            &clause.left,
+                            &current_env,
+                            current_state,
+                            automaton,
+                        )?);
+                        remove_transition(key, automaton, trace)?;
+                        Ok(current_env)
                     }
-                }
+                    ClauseRight::Rhs { expr } => {
+                        let transitions =
+                            transitions(&eval_expr(expr, &current_env, current_state, automaton)?);
+                        insert_transition(&transitions, automaton, trace)?;
+                        Ok(current_env)
+                    }
+                    ClauseRight::Block { clauses } => apply_clauses(
+                        clauses,
+                        subject,
+                        &current_env,
+                        automaton,
+                        current_state,
+                        trace,
+                    ),
+                    ClauseRight::Sweep { .. } => unreachable!(),
+                },
             }
         }
     }
@@ -728,7 +840,7 @@ fn apply_clause(
 
 /// True when [pattern] is type-compatible with [subject] at the root level.
 pub fn type_compatible(pattern: &Expr, subject: &Value) -> bool {
-    pattern_type(pattern).map_or(true, |t| t == subject.r#type())
+    pattern_type(pattern).is_none_or(|t| t == subject.r#type())
 }
 
 /// Returns the top-level [Value.Type] that a pattern expects to match.
@@ -903,13 +1015,25 @@ pub fn expr_to_string(expr: &Expr) -> String {
             format!("union({},{})", expr_to_string(left), expr_to_string(right))
         }
         Expr::Intersection { left, right } => {
-            format!("intersection({},{})", expr_to_string(left), expr_to_string(right))
+            format!(
+                "intersection({},{})",
+                expr_to_string(left),
+                expr_to_string(right)
+            )
         }
         Expr::Difference { left, right } => {
-            format!("difference({},{})", expr_to_string(left), expr_to_string(right))
+            format!(
+                "difference({},{})",
+                expr_to_string(left),
+                expr_to_string(right)
+            )
         }
         Expr::Contains { set, element } => {
-            format!("contains({},{})", expr_to_string(set), expr_to_string(element))
+            format!(
+                "contains({},{})",
+                expr_to_string(set),
+                expr_to_string(element)
+            )
         }
         Expr::FreshState => "fresh-state()".to_string(),
         Expr::StateRef => "$state".to_string(),
@@ -943,7 +1067,11 @@ pub fn apply_sweep(
     }
     for (firing_env, term) in &firings {
         if trace {
-            eprintln!("trace   sweep: {} on {}", expr_to_string(pattern), subject_to_string(term));
+            eprintln!(
+                "trace   sweep: {} on {}",
+                expr_to_string(pattern),
+                subject_to_string(term)
+            );
         }
         for (set_var, fresh_var) in &variables {
             if let Some(value) = firing_env.get(fresh_var) {
@@ -954,17 +1082,31 @@ pub fn apply_sweep(
         for (set_var, items) in &collected {
             firing_scope.insert(
                 set_var.clone(),
-                Value::Set { items: items.clone() },
+                Value::Set {
+                    items: items.clone(),
+                },
             );
         }
         for (k, v) in firing_env {
             firing_scope.insert(k.clone(), v.clone());
         }
-        apply_clauses(clauses, term, &firing_scope, automaton, current_state, trace)?;
+        apply_clauses(
+            clauses,
+            term,
+            &firing_scope,
+            automaton,
+            current_state,
+            trace,
+        )?;
     }
     let mut result = env.clone();
     for (set_var, items) in &collected {
-        result.insert(set_var.clone(), Value::Set { items: items.clone() });
+        result.insert(
+            set_var.clone(),
+            Value::Set {
+                items: items.clone(),
+            },
+        );
     }
     Ok(result)
 }
@@ -982,21 +1124,32 @@ fn rewrite_set_variables(
                 let fresh = variables
                     .entry(name.clone())
                     .or_insert_with(|| format!("$${}#{}", name.trim_start_matches('%'), len));
-                Expr::Sym { name: fresh.clone() }
+                Expr::Sym {
+                    name: fresh.clone(),
+                }
             } else {
                 expr.clone()
             }
         }
-        Expr::Bind { var_name, expr: inner } => {
+        Expr::Bind {
+            var_name,
+            expr: inner,
+        } => {
             let inner = rewrite_set_variables(inner, env, variables);
             if var_name.starts_with('%') && !env.contains_key(var_name) {
                 let len = variables.len();
                 let fresh = variables
                     .entry(var_name.clone())
                     .or_insert_with(|| format!("$${}#{}", var_name.trim_start_matches('%'), len));
-                Expr::Bind { var_name: fresh.clone(), expr: Box::new(inner) }
+                Expr::Bind {
+                    var_name: fresh.clone(),
+                    expr: Box::new(inner),
+                }
             } else {
-                Expr::Bind { var_name: var_name.clone(), expr: Box::new(inner) }
+                Expr::Bind {
+                    var_name: var_name.clone(),
+                    expr: Box::new(inner),
+                }
             }
         }
         Expr::Pair { left, right } => Expr::Pair {
@@ -1004,7 +1157,10 @@ fn rewrite_set_variables(
             right: Box::new(rewrite_set_variables(right, env, variables)),
         },
         Expr::Seq { items } => Expr::Seq {
-            items: items.iter().map(|i| rewrite_set_variables(i, env, variables)).collect(),
+            items: items
+                .iter()
+                .map(|i| rewrite_set_variables(i, env, variables))
+                .collect(),
         },
         Expr::Arrow { left, right } => Expr::Arrow {
             left: Box::new(rewrite_set_variables(left, env, variables)),
@@ -1018,11 +1174,21 @@ fn rewrite_set_variables(
 fn transition_subject(transition: &Transition) -> Value {
     Value::Pair {
         left: Box::new(Value::Pair {
-            left: Box::new(Value::Symbol { label: Label::Symbol { name: transition.from.clone() } }),
-            right: Box::new(Value::Symbol { label: transition.label.clone() }),
+            left: Box::new(Value::Symbol {
+                label: Label::Symbol {
+                    name: transition.from.clone(),
+                },
+            }),
+            right: Box::new(Value::Symbol {
+                label: transition.label.clone(),
+            }),
         }),
         right: Box::new(Value::Pair {
-            left: Box::new(Value::Symbol { label: Label::Symbol { name: transition.to.clone() } }),
+            left: Box::new(Value::Symbol {
+                label: Label::Symbol {
+                    name: transition.to.clone(),
+                },
+            }),
             right: Box::new(transition.value.clone()),
         }),
     }
@@ -1046,13 +1212,7 @@ fn subject_to_string(subject: &Value) -> String {
                         Value::Symbol { label } => label.text(),
                         _ => "?".to_string(),
                     };
-                    format!(
-                        "({},{})->({},{})",
-                        from,
-                        symbol,
-                        to,
-                        value_to_string(val)
-                    )
+                    format!("({},{})->({},{})", from, symbol, to, value_to_string(val))
                 }
                 _ => value_to_string(subject),
             },
@@ -1078,14 +1238,18 @@ fn remove_transition(
         } else {
             format!(
                 "{{{}}}",
-                key.labels.iter().map(|l| l.render()).collect::<Vec<_>>().join(",")
+                key.labels
+                    .iter()
+                    .map(|l| l.render())
+                    .collect::<Vec<_>>()
+                    .join(",")
             )
         };
         eprintln!("trace   remove transition ({},{})->*", key.from, labels_str);
     }
     automaton
         .transitions
-        .retain(|it| !(it.from == key.from && key.labels.iter().any(|l| it.label == *l)));
+        .retain(|it| !(it.from == key.from && key.labels.contains(&it.label)));
     Ok(())
 }
 
@@ -1116,8 +1280,13 @@ fn insert_transition(
             );
         }
     }
-    let keys: Vec<(String, Label)> = ts.iter().map(|t| (t.from.clone(), t.label.clone())).collect();
-    automaton.transitions.retain(|it| !keys.contains(&(it.from.clone(), it.label.clone())));
+    let keys: Vec<(String, Label)> = ts
+        .iter()
+        .map(|t| (t.from.clone(), t.label.clone()))
+        .collect();
+    automaton
+        .transitions
+        .retain(|it| !keys.contains(&(it.from.clone(), it.label.clone())));
     for t in ts {
         automaton.add_transition(&t.from, t.label.clone(), &t.to, t.value.clone());
     }
@@ -1159,14 +1328,14 @@ fn transitions(v: &Value) -> Vec<TransKey> {
         None => return Vec::new(),
     };
     let labels = match key.as_pair() {
-        Some(kp) => match symbol_labels(&kp.1) {
+        Some(kp) => match symbol_labels(kp.1) {
             Some(l) => l,
             None => return Vec::new(),
         },
         None => return Vec::new(),
     };
     let targets = match target.as_pair() {
-        Some(tp) => match symbol_names(&tp.0) {
+        Some(tp) => match symbol_names(tp.0) {
             Some(t) => t,
             None => return Vec::new(),
         },
@@ -1252,7 +1421,9 @@ pub fn recognize_nondet(
     for symbol in input {
         frontier = step_nondet(
             &frontier,
-            &Label::Symbol { name: symbol.clone() },
+            &Label::Symbol {
+                name: symbol.clone(),
+            },
             strategy,
             trace,
             &mut fuel,
@@ -1263,7 +1434,9 @@ pub fn recognize_nondet(
         frontier = close_frontier_internally(&frontier, strategy, trace, &mut fuel)?;
     }
 
-    Ok(frontier.iter().any(|fs| fs.automaton.accepting.contains(&fs.state)))
+    Ok(frontier
+        .iter()
+        .any(|fs| fs.automaton.accepting.contains(&fs.state)))
 }
 
 /// Deterministic recognition.
@@ -1281,7 +1454,9 @@ pub fn recognize(
     for symbol in input {
         let result = step(
             &state,
-            &Label::Symbol { name: symbol.clone() },
+            &Label::Symbol {
+                name: symbol.clone(),
+            },
             &mut automaton,
             strategy,
             trace,
@@ -1328,11 +1503,19 @@ pub fn step_nondet(
             let state = t.from.clone();
             let subject = Value::Pair {
                 left: Box::new(Value::Pair {
-                    left: Box::new(Value::Symbol { label: Label::Symbol { name: t.from.clone() } }),
-                    right: Box::new(Value::Symbol { label: t.label.clone() }),
+                    left: Box::new(Value::Symbol {
+                        label: Label::Symbol {
+                            name: t.from.clone(),
+                        },
+                    }),
+                    right: Box::new(Value::Symbol {
+                        label: t.label.clone(),
+                    }),
                 }),
                 right: Box::new(Value::Pair {
-                    left: Box::new(Value::Symbol { label: Label::Symbol { name: t.to.clone() } }),
+                    left: Box::new(Value::Symbol {
+                        label: Label::Symbol { name: t.to.clone() },
+                    }),
                     right: Box::new(t.value.clone()),
                 }),
             };
@@ -1350,7 +1533,10 @@ pub fn step_nondet(
             let all_rules = strategy.map(|s| s.rules.as_slice()).unwrap_or(&[]);
             let subject_key = subject_head_key(&subject);
             let index = build_rule_index(Vec::from(all_rules));
-            let candidate_rules = index.get(&subject_key).map(|r| r.as_slice()).unwrap_or(all_rules);
+            let candidate_rules = index
+                .get(&subject_key)
+                .map(|r| r.as_slice())
+                .unwrap_or(all_rules);
             let kind = strategy.map(|s| s.kind).unwrap_or(StrategyKind::First);
             let fired_to = match kind {
                 StrategyKind::First => {
@@ -1365,7 +1551,8 @@ pub fn step_nondet(
                 StrategyKind::All => {
                     let mut fired_any = false;
                     for rule in candidate_rules {
-                        if try_fire_rule(rule, &subject, &state, &mut path_automaton, trace).is_ok() {
+                        if try_fire_rule(rule, &subject, &state, &mut path_automaton, trace).is_ok()
+                        {
                             fired_any = true;
                         }
                     }
@@ -1376,8 +1563,17 @@ pub fn step_nondet(
                     }
                 }
                 StrategyKind::Repeat => {
-                    let limit = strategy.map(|s| s.max_iterations).unwrap_or(DEFAULT_MAX_ITERATIONS);
-                    repeat_fire(candidate_rules, &subject, &state, &mut path_automaton, trace, limit)?;
+                    let limit = strategy
+                        .map(|s| s.max_iterations)
+                        .unwrap_or(DEFAULT_MAX_ITERATIONS);
+                    repeat_fire(
+                        candidate_rules,
+                        &subject,
+                        &state,
+                        &mut path_automaton,
+                        trace,
+                        limit,
+                    )?;
                     reresolve_to(&path_automaton, &state, label, &t.to)
                 }
             };
@@ -1459,9 +1655,7 @@ fn close_frontier_internally(
                         fuel,
                     )?;
                     next.push(FrontierState {
-                        state: result
-                            .next_state
-                            .unwrap_or_else(|| fs.state.clone()),
+                        state: result.next_state.unwrap_or_else(|| fs.state.clone()),
                         automaton: path_automaton,
                     });
                 }
@@ -1491,16 +1685,18 @@ pub fn check_epsilon_cycles(automaton: &Automaton, rules: &[Rule]) -> Result<(),
 
 /// True when the rules may insert or remove an internal transition.
 pub fn may_rewrite_internal_transition(rules: &[Rule]) -> bool {
-    rules.iter().any(|rule| rule.clauses.iter().any(|clause| clause_touches_internal(clause)))
+    rules
+        .iter()
+        .any(|rule| rule.clauses.iter().any(clause_touches_internal))
 }
 
 fn clause_touches_internal(clause: &Clause) -> bool {
     match &clause.right {
         ClauseRight::Sweep { clauses } => {
             may_denote_internal_transition(&clause.left)
-                || clauses.iter().any(|nested| clause_touches_internal(nested))
+                || clauses.iter().any(clause_touches_internal)
         }
-        ClauseRight::Block { clauses } => clauses.iter().any(|nested| clause_touches_internal(nested)),
+        ClauseRight::Block { clauses } => clauses.iter().any(clause_touches_internal),
         ClauseRight::Rhs { expr } => {
             may_denote_internal_transition(&clause.left) || may_denote_internal_transition(expr)
         }
@@ -1532,7 +1728,8 @@ fn may_be_internal_symbol(expr: &Expr) -> bool {
 /// Finds a cycle among the internal transitions of the automaton.
 pub fn find_epsilon_cycle(automaton: &Automaton) -> Option<Vec<String>> {
     let reachable = reachable_states(automaton);
-    let mut edges: std::collections::BTreeMap<String, Vec<String>> = std::collections::BTreeMap::new();
+    let mut edges: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
     for t in &automaton.transitions {
         if t.label == Label::Internal && reachable.contains(&t.from) && reachable.contains(&t.to) {
             edges.entry(t.from.clone()).or_default().push(t.to.clone());
@@ -1541,10 +1738,10 @@ pub fn find_epsilon_cycle(automaton: &Automaton) -> Option<Vec<String>> {
     let mut visited = std::collections::HashSet::new();
     let mut stack = Vec::new();
     for state in &reachable {
-        if !visited.contains(state) {
-            if let Some(cycle) = find_cycle_from(state, &edges, &mut visited, &mut stack) {
-                return Some(cycle);
-            }
+        if !visited.contains(state)
+            && let Some(cycle) = find_cycle_from(state, &edges, &mut visited, &mut stack)
+        {
+            return Some(cycle);
         }
     }
     None

@@ -46,7 +46,11 @@ pub struct EpsilonClosureError(pub String);
 #[derive(Debug, Clone, Error)]
 pub enum RuntimeError {
     #[error("line {line}:col {column}: {message}")]
-    Quiver { line: usize, column: usize, message: String },
+    Quiver {
+        line: usize,
+        column: usize,
+        message: String,
+    },
     #[error("the program declares no input; give one on the command line")]
     NoInput,
     #[error("fuel exhausted: {0}")]
@@ -57,6 +61,10 @@ pub enum RuntimeError {
 
 impl RuntimeError {
     pub fn quiver(line: usize, column: usize, message: impl Into<String>) -> Self {
-        RuntimeError::Quiver { line, column, message: message.into() }
+        RuntimeError::Quiver {
+            line,
+            column,
+            message: message.into(),
+        }
     }
 }

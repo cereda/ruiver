@@ -39,6 +39,11 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   no garbage collector stand between a program and its execution.
 - The **fuel budget** of a run is reported with the number of steps that were taken, and
   the message names the option that raises it.
+- The **code** is documented item by item: every public type, every public function and
+  every field carries a documentation comment, and the examples of the documentation
+  are run as tests of the suite.
+- The **build gates** of the project are strict: the code is formatted with `rustfmt`,
+  and `cargo clippy --all-targets -- -D warnings` is clean.
 
 ## [3.0.1] - 2026-11-17
 

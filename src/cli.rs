@@ -57,6 +57,19 @@ enum Commands {
     },
 }
 
+/// Runs the command line.
+///
+/// The function parses the arguments, runs the command that was asked for and
+/// ends the process with the status the command deserves: the status `0` when the
+/// command succeeded, and the status `1` when the run failed.
+///
+/// # Examples
+///
+/// ```no_run
+/// use quiver_rs::cli::run;
+///
+/// run();
+/// ```
 pub fn run() {
     let cli = Cli::parse();
     match cli.command {

@@ -1,0 +1,22 @@
+[package]
+name = "quiver-rs"
+version = "3.0.1"
+edition = "2024"
+description = "A term-rewriting language for adaptive automata"
+license = "GPL-3.0-or-later"
+authors = ["Paulo Cereda"]
+
+[lib]
+name = "quiver_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "quiver-rs"
+path = "src/main.rs"
+
+[dependencies]
+num-bigint = { version = "0.4", features = ["serde"] }
+num-traits = "0.2"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+clap = { version = "4", features = ["derive", "cargo"] }

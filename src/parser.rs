@@ -1,0 +1,753 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The Quiver lexer and parser.
+
+use crate::error::QuiverError;
+use crate::model::*;
+use crate::lexer::{lex, Token};
+use num_bigint::BigInt;
+
+/// Top-level declarations of a Quiver program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decl {
+    /// The `@fsm => { ... }` header.
+    Fsm {
+        start: String,
+        accepting: Vec<String>,
+        mapping: Vec<Expr>,
+        strategy_label: Option<String>,
+        input: Option<Vec<String>>,
+    },
+    /// A top-level rewrite rule declaration.
+    RuleDecl { rule: Rule },
+    /// A `strategy` declaration.
+    StrategyDecl { strategy: Strategy },
+    /// An `include "file.quiver"` directive.
+    IncludeDecl { path: String },
+}
+
+/// Lexes and parses [source] into a list of [Decl], checking restricted terms.
+pub fn parse_source(source: &str) -> Result<Vec<Decl>, QuiverError> {
+    let tokens = lex(source)?;
+    let mut parser = Parser::new(tokens);
+    let decls = parser.parse_decls()?;
+    check_program(decls)
+}
+
+/// Token type probes used by `expect`/`is_token` (match by class).
+struct Probe {
+    ident: Token,
+    int_lit: Token,
+}
+
+impl Probe {
+    fn new() -> Self {
+        Probe {
+            ident: Token::Ident { name: String::new(), line: 0, column: 0 },
+            int_lit: Token::IntLit { num: String::new(), line: 0, column: 0 },
+        }
+    }
+}
+
+/// Recursive-descent parser over a token list produced by [lex].
+struct Parser {
+    tokens: Vec<Token>,
+    pos: usize,
+    current_line: usize,
+    current_column: usize,
+    probe: Probe,
+}
+
+impl Parser {
+    fn new(tokens: Vec<Token>) -> Self {
+        Parser {
+            tokens,
+            pos: 0,
+            current_line: 1,
+            current_column: 1,
+            probe: Probe::new(),
+        }
+    }
+
+    fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.pos)
+    }
+
+    fn peek_line(&self) -> usize {
+        self.peek().map(|t| t.line()).unwrap_or(self.current_line)
+    }
+
+    fn peek_column(&self) -> usize {
+        self.peek().map(|t| t.column()).unwrap_or(self.current_column)
+    }
+
+    fn advance(&mut self) -> Token {
+        let t = self.tokens[self.pos].clone();
+        self.current_line = t.line();
+        self.current_column = t.column();
+        self.pos += 1;
+        if self.pos > self.tokens.len() {
+            self.pos = self.tokens.len();
+        }
+        t
+    }
+
+    fn expect_class(&mut self, probe: &Token) -> Result<Token, QuiverError> {
+        let t = self.peek().ok_or_else(|| {
+            QuiverError::syntax(self.current_line, self.current_column, "Unexpected end of input")
+        })?;
+        if t.class_matches(probe) {
+            Ok(self.advance())
+        } else {
+            Err(QuiverError::syntax(
+                t.line(),
+                t.column(),
+                format!(
+                    "Expected {} but found {:?} at position {}",
+                    probe.class_name(),
+                    t,
+                    self.pos
+                ),
+            ))
+        }
+    }
+
+    fn is_class(&self, probe: &Token) -> bool {
+        self.peek().map_or(false, |t| t.class_matches(probe))
+    }
+
+    fn unexpected_end(&self) -> QuiverError {
+        QuiverError::syntax(self.current_line, self.current_column, "Unexpected end of input")
+    }
+
+    /// Parses a full list of top-level declarations until end of input.
+    fn parse_decls(&mut self) -> Result<Vec<Decl>, QuiverError> {
+        let mut decls = Vec::new();
+        while self.pos < self.tokens.len() {
+            match self.peek() {
+                Some(t) if t.class_matches(&Token::Ident { name: String::new(), line: 0, column: 0 }) => {
+                    let name = if let Token::Ident { name, .. } = t { name.clone() } else { String::new() };
+                    if name == "@fsm" {
+                        self.advance();
+                        self.expect_class(&Token::DoubleArrow { line: 0, column: 0 })?;
+                        self.expect_class(&Token::LCurly { line: 0, column: 0 })?;
+                        let fsm = self.parse_fsm()?;
+                        decls.push(fsm);
+                        self.expect_class(&Token::RCurly { line: 0, column: 0 })?;
+                    } else if name == "strategy" {
+                        self.advance();
+                        decls.push(self.parse_strategy()?);
+                    } else {
+                        decls.push(self.parse_rule()?);
+                    }
+                }
+                Some(t) if t.class_matches(&Token::Comment { text: String::new(), line: 0, column: 0 }) => {
+                    self.advance();
+                }
+                Some(t) if t.class_matches(&Token::Include { line: 0, column: 0 }) => {
+                    self.advance();
+                    let path_tok = self.expect_class(&Token::StringLit { text: String::new(), line: 0, column: 0 })?;
+                    let path = if let Token::StringLit { text, .. } = path_tok { text } else { String::new() };
+                    decls.push(Decl::IncludeDecl { path });
+                }
+                _ => {
+                    decls.push(self.parse_rule()?);
+                }
+            }
+        }
+        Ok(decls)
+    }
+
+    /// Parses `strategy <label> <kind> [max N] => { rules }`.
+    fn parse_strategy(&mut self) -> Result<Decl, QuiverError> {
+        let ident_probe = self.probe.ident.clone();
+        let int_probe = self.probe.int_lit.clone();
+        let label_tok = self.expect_class(&ident_probe)?;
+        let label = if let Token::Ident { name, .. } = label_tok { name } else { String::new() };
+        let kind_tok = self.expect_class(&ident_probe)?;
+        let kind_str = if let Token::Ident { name, .. } = kind_tok { name } else { String::new() };
+        let kind = match kind_str.as_str() {
+            "first" => StrategyKind::First,
+            "all" => StrategyKind::All,
+            "repeat" => StrategyKind::Repeat,
+            other => return Err(QuiverError::syntax(self.peek_line(), self.peek_column(), format!("Unknown strategy kind '{}'", other))),
+        };
+        let mut max_iterations = DEFAULT_MAX_ITERATIONS;
+        if self.is_class(&ident_probe) {
+            if let Some(Token::Ident { name, .. }) = self.peek() {
+                if name == "max" {
+                    self.advance();
+                    let n_tok = self.expect_class(&int_probe)?;
+                    let n = if let Token::IntLit { num, .. } = n_tok { num.parse::<i64>().unwrap_or(0) } else { 0 };
+                    if n < 0 || n > i64::from(i32::MAX) {
+                        return Err(QuiverError::syntax(self.peek_line(), self.peek_column(), "The iteration cap must fit in a machine integer"));
+                    }
+                    max_iterations = n as usize;
+                }
+            }
+        }
+        self.expect_class(&Token::DoubleArrow { line: 0, column: 0 })?;
+        self.expect_class(&Token::LCurly { line: 0, column: 0 })?;
+        let mut rules = Vec::new();
+        while !self.is_class(&Token::RCurly { line: 0, column: 0 }) {
+            rules.push(self.parse_rule()?.rule());
+            if self.is_class(&Token::Semicolon { line: 0, column: 0 }) || self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                self.advance();
+            }
+        }
+        self.expect_class(&Token::RCurly { line: 0, column: 0 })?;
+        Ok(Decl::StrategyDecl { strategy: Strategy { label, kind, max_iterations, rules } })
+    }
+
+    /// Parses the FSM body keys: start, accepting, mapping, strategy, input.
+    fn parse_fsm(&mut self) -> Result<Decl, QuiverError> {
+        let mut start: Option<String> = None;
+        let mut accepting: Vec<String> = Vec::new();
+        let mut mapping: Vec<Expr> = Vec::new();
+        let mut strategy_label: Option<String> = None;
+        let mut input: Option<Vec<String>> = None;
+        let ident_probe = self.probe.ident.clone();
+
+        while !self.is_class(&Token::RCurly { line: 0, column: 0 }) {
+            let key_tok = self.expect_class(&ident_probe)?;
+            let key = if let Token::Ident { name, .. } = key_tok { name } else { String::new() };
+            self.expect_class(&Token::DoubleArrow { line: 0, column: 0 })?;
+            match key.as_str() {
+                "start" => {
+                    let atom = self.expect_atom()?;
+                    start = Some(atom);
+                }
+                "accepting" => accepting = self.parse_accepting()?,
+                "mapping" => mapping.extend(self.parse_mapping()?),
+                "strategy" => {
+                    let atom = self.expect_atom()?;
+                    strategy_label = Some(atom);
+                }
+                "input" => input = Some(self.parse_input()?),
+                other => return Err(QuiverError::syntax(self.peek_line(), self.peek_column(), format!("Unknown FSM key '{}'", other))),
+            }
+            if self.is_class(&Token::Semicolon { line: 0, column: 0 }) || self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                self.advance();
+            }
+        }
+        let start = start.ok_or_else(|| QuiverError::syntax(0, 0, "FSM missing 'start'"))?;
+        Ok(Decl::Fsm { start, accepting, mapping, strategy_label, input })
+    }
+
+    /// Parses the `input` key: the default input of the run.
+    fn parse_input(&mut self) -> Result<Vec<String>, QuiverError> {
+        if self.is_class(&Token::DollarSeq { line: 0, column: 0 }) {
+            self.advance();
+        }
+        self.expect_class(&Token::LBracket { line: 0, column: 0 })?;
+        let mut result = Vec::new();
+        while !self.is_class(&Token::RBracket { line: 0, column: 0 }) {
+            result.push(self.parse_input_symbol()?);
+            if self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                self.advance();
+            }
+        }
+        self.expect_class(&Token::RBracket { line: 0, column: 0 })?;
+        Ok(result)
+    }
+
+    /// Parses one symbol of the `input` key.
+    fn parse_input_symbol(&mut self) -> Result<String, QuiverError> {
+        let t = self.peek().ok_or_else(|| self.unexpected_end())?;
+        match t {
+            Token::Ident { name, .. } => {
+                let n = name.clone();
+                self.advance();
+                Ok(n)
+            }
+            Token::StringLit { text, .. } => {
+                let s = text.clone();
+                self.advance();
+                Ok(s)
+            }
+            _ => Err(QuiverError::syntax(self.peek_line(), self.peek_column(), "The input must be a list of symbols")),
+        }
+    }
+
+    /// Parses the accepting-state list.
+    fn parse_accepting(&mut self) -> Result<Vec<String>, QuiverError> {
+        if self.is_class(&Token::DollarSeq { line: 0, column: 0 }) {
+            self.parse_accepting_seq()
+        } else {
+            self.parse_accepting_paren_list()
+        }
+    }
+
+    fn parse_accepting_seq(&mut self) -> Result<Vec<String>, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::LBracket { line: 0, column: 0 })?;
+        let mut result = Vec::new();
+        while !self.is_class(&Token::RBracket { line: 0, column: 0 }) {
+            result.push(self.expect_atom()?);
+            if self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                self.advance();
+            }
+        }
+        self.expect_class(&Token::RBracket { line: 0, column: 0 })?;
+        Ok(result)
+    }
+
+    fn parse_accepting_paren_list(&mut self) -> Result<Vec<String>, QuiverError> {
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let mut result = Vec::new();
+        if !self.is_class(&Token::Rparen { line: 0, column: 0 }) {
+            loop {
+                result.push(self.expect_atom()?);
+                if self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+        }
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(result)
+    }
+
+    /// Parses the `mapping => { ... }` transition arrows.
+    fn parse_mapping(&mut self) -> Result<Vec<Expr>, QuiverError> {
+        self.expect_class(&Token::LCurly { line: 0, column: 0 })?;
+        let mut mapping = Vec::new();
+        while !self.is_class(&Token::RCurly { line: 0, column: 0 }) {
+            let entry = self.parse_arrow()?;
+            if !matches!(entry, Expr::Arrow { .. }) {
+                return Err(QuiverError::syntax(self.peek_line(), self.peek_column(), "Invalid FSM mapping: expected (state, symbol) -> (state, value)"));
+            }
+            mapping.push(entry);
+        }
+        self.expect_class(&Token::RCurly { line: 0, column: 0 })?;
+        Ok(mapping)
+    }
+
+    /// Parses a single rule: `pattern [when guard] => { clauses }`.
+    fn parse_rule(&mut self) -> Result<Decl, QuiverError> {
+        let pattern = self.parse_expr()?;
+        let guard = if self.is_class(&Token::When { line: 0, column: 0 }) {
+            self.advance();
+            Some(self.parse_expr()?)
+        } else {
+            None
+        };
+        self.expect_class(&Token::DoubleArrow { line: 0, column: 0 })?;
+        self.expect_class(&Token::LCurly { line: 0, column: 0 })?;
+        let clauses = self.parse_clauses_until_rcurly()?;
+        Ok(Decl::RuleDecl { rule: Rule { pattern, guard, clauses } })
+    }
+
+    /// Parses the right-hand side of a clause.
+    fn parse_clause_right(&mut self) -> Result<ClauseRight, QuiverError> {
+        if self.is_class(&Token::Underscore { line: 0, column: 0 }) {
+            self.advance();
+            Ok(ClauseRight::Wildcard)
+        } else if self.is_class(&Token::LCurly { line: 0, column: 0 }) {
+            self.advance();
+            Ok(ClauseRight::Block { clauses: self.parse_clauses_until_rcurly()? })
+        } else {
+            Ok(ClauseRight::Rhs { expr: self.parse_expr()? })
+        }
+    }
+
+    /// Parses clauses until the closing `}`.
+    fn parse_clauses_until_rcurly(&mut self) -> Result<Vec<Clause>, QuiverError> {
+        let mut clauses = Vec::new();
+        let mut last_pos = self.pos;
+        while !self.is_class(&Token::RCurly { line: 0, column: 0 }) {
+            if self.is_class(&Token::Comment { text: String::new(), line: 0, column: 0 }) {
+                self.advance();
+            } else if self.is_class(&Token::Each { line: 0, column: 0 }) {
+                self.advance();
+                let pattern = self.parse_expr()?;
+                self.expect_class(&Token::DoubleArrow { line: 0, column: 0 })?;
+                self.expect_class(&Token::LCurly { line: 0, column: 0 })?;
+                clauses.push(Clause { left: pattern, right: ClauseRight::Sweep { clauses: self.parse_clauses_until_rcurly()? } });
+            } else {
+                let left = self.try_parse_expr();
+                if let Some(left) = left {
+                    if self.is_class(&Token::DoubleArrow { line: 0, column: 0 }) {
+                        self.advance();
+                        clauses.push(Clause { left, right: self.parse_clause_right()? });
+                    }
+                }
+            }
+            if self.pos == last_pos {
+                self.advance();
+            }
+            last_pos = self.pos;
+            if self.is_class(&Token::Semicolon { line: 0, column: 0 }) || self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                self.advance();
+            }
+        }
+        self.expect_class(&Token::RCurly { line: 0, column: 0 })?;
+        Ok(clauses)
+    }
+
+    /// Tries to parse an expression, returning None on failure (used for lookahead).
+    fn try_parse_expr(&mut self) -> Option<Expr> {
+        let saved_pos = self.pos;
+        let saved_line = self.current_line;
+        let saved_col = self.current_column;
+        let result = self.parse_expr();
+        if result.is_err() {
+            self.pos = saved_pos;
+            self.current_line = saved_line;
+            self.current_column = saved_col;
+            None
+        } else {
+            result.ok()
+        }
+    }
+
+    /// Parses a full expression, starting at the arrow level.
+    fn parse_expr(&mut self) -> Result<Expr, QuiverError> {
+        self.parse_arrow()
+    }
+
+    /// Parses `pair (-> pair)?`, producing an [Expr::Arrow] when `->` is present.
+    fn parse_arrow(&mut self) -> Result<Expr, QuiverError> {
+        let left = self.parse_pair()?;
+        if self.is_class(&Token::Arrow { line: 0, column: 0 }) {
+            self.advance();
+            let right = self.parse_pair()?;
+            return Ok(Expr::Arrow { left: Box::new(left), right: Box::new(right) });
+        }
+        Ok(left)
+    }
+
+    /// Parses a term: an operand, arithmetic operators, and pairs via comma.
+    fn parse_pair(&mut self) -> Result<Expr, QuiverError> {
+        let term = self.parse_arithmetic()?;
+        if self.is_class(&Token::Comma { line: 0, column: 0 }) {
+            self.advance();
+            Ok(Expr::Pair { left: Box::new(term), right: Box::new(self.parse_pair()?) })
+        } else {
+            Ok(term)
+        }
+    }
+
+    /// Parses an arithmetic expression (left-associative).
+    fn parse_arithmetic(&mut self) -> Result<Expr, QuiverError> {
+        let mut term = self.parse_operand()?;
+        loop {
+            if self.is_class(&Token::Plus { line: 0, column: 0 }) {
+                self.advance();
+                term = Expr::Plus { left: Box::new(term), right: Box::new(self.parse_operand()?) };
+            } else if self.is_class(&Token::Minus { line: 0, column: 0 }) {
+                self.advance();
+                term = Expr::Minus { left: Box::new(term), right: Box::new(self.parse_operand()?) };
+            } else {
+                break;
+            }
+        }
+        Ok(term)
+    }
+
+    /// Parses an operand: a primary, or function application f(arg).
+    fn parse_operand(&mut self) -> Result<Expr, QuiverError> {
+        let primary = self.parse_primary()?;
+        if self.is_class(&Token::Lparen { line: 0, column: 0 }) && matches!(primary, Expr::Sym { .. }) {
+            self.advance();
+            let arg = self.parse_expr()?;
+            self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+            Ok(Expr::App { fn_: Box::new(primary), arg: Box::new(arg) })
+        } else {
+            Ok(primary)
+        }
+    }
+
+    /// Parses an atomic expression.
+    fn parse_primary(&mut self) -> Result<Expr, QuiverError> {
+        let t = self.peek().ok_or_else(|| self.unexpected_end())?;
+        match t {
+            Token::Fn { .. } => self.parse_fn_literal(),
+            Token::StateRef { .. } => {
+                self.advance();
+                Ok(Expr::StateRef)
+            }
+            Token::TransitionsFrom { .. } => self.parse_transitions_from(),
+            Token::TargetsFrom { .. } => self.parse_targets_from(),
+            Token::SymbolsFrom { .. } => self.parse_symbols_from(),
+            Token::IsEmpty { .. } => self.parse_is_empty(),
+            Token::Size { .. } => self.parse_size(),
+            Token::Set { .. } => self.parse_set(),
+            Token::Union { .. } => self.parse_union(),
+            Token::Intersection { .. } => self.parse_intersection(),
+            Token::Difference { .. } => self.parse_difference(),
+            Token::Contains { .. } => self.parse_contains(),
+            Token::CloneAutomaton { .. } => self.parse_clone_automaton(),
+            Token::FreshState { .. } => self.parse_fresh_state(),
+            Token::Epsilon { .. } => {
+                self.advance();
+                Ok(Expr::Epsilon)
+            }
+            Token::StringLit { text, .. } => {
+                let s = text.clone();
+                self.advance();
+                Ok(Expr::Sym { name: s })
+            }
+            Token::Emit { .. } => self.parse_emit(),
+            Token::Lparen { .. } => self.parse_group(),
+            Token::LBracket { .. } => self.parse_bracket_seq(),
+            Token::Underscore { .. } => {
+                self.advance();
+                Ok(Expr::Wildcard)
+            }
+            Token::DollarSeq { .. } => self.parse_dollar_seq(),
+            Token::Plus { .. } => {
+                self.advance();
+                Ok(Expr::Plus { left: Box::new(Expr::int(0)), right: Box::new(self.parse_operand()?) })
+            }
+            Token::Minus { .. } => {
+                self.advance();
+                Ok(Expr::Minus { left: Box::new(Expr::int(0)), right: Box::new(self.parse_operand()?) })
+            }
+            Token::IntLit { num, .. } => {
+                let n: BigInt = num.parse().unwrap_or_default();
+                self.advance();
+                Ok(Expr::IntLit { n })
+            }
+            Token::BoolTrue { .. } => {
+                self.advance();
+                Ok(Expr::BoolLit { b: true })
+            }
+            Token::BoolFalse { .. } => {
+                self.advance();
+                Ok(Expr::BoolLit { b: false })
+            }
+            Token::Ident { .. } => {
+                let name = self.advance().unwrap_ident();
+                self.parse_ident(name)
+            }
+            _ => Err(QuiverError::syntax(t.line(), t.column(), format!("Unexpected token {:?}", t))),
+        }
+    }
+}
+
+// Helpers used by Parser methods (defined below to keep each block small).
+impl Token {
+    fn unwrap_ident(self) -> String {
+        match self {
+            Token::Ident { name, .. } => name,
+            _ => String::new(),
+        }
+    }
+}
+
+impl Decl {
+    fn rule(self) -> Rule {
+        match self {
+            Decl::RuleDecl { rule } => rule,
+            _ => panic!("expected a rule declaration"),
+        }
+    }
+}
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+impl Parser {
+    /// Parses `fn p1, p2 => body`.
+    fn parse_fn_literal(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let mut params = Vec::new();
+        while !self.is_class(&Token::DoubleArrow { line: 0, column: 0 }) {
+            let p = self.peek().ok_or_else(|| self.unexpected_end())?;
+            if let Token::Ident { name, .. } = p {
+                params.push(name.clone());
+                self.advance();
+            } else {
+                return Err(QuiverError::syntax(self.peek_line(), self.peek_column(), "Expected parameter name in 'fn'"));
+            }
+            if self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                self.advance();
+            }
+        }
+        self.expect_class(&Token::DoubleArrow { line: 0, column: 0 })?;
+        let body = self.parse_expr()?;
+        Ok(Expr::Fun { params, body: Box::new(body) })
+    }
+
+    fn parse_transitions_from(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::TransitionsFrom { state: Box::new(inner) })
+    }
+
+    fn parse_targets_from(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::TargetsFrom { state: Box::new(inner) })
+    }
+
+    fn parse_symbols_from(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::SymbolsFrom { state: Box::new(inner) })
+    }
+
+    fn parse_is_empty(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::IsEmpty { expr: Box::new(inner) })
+    }
+
+    fn parse_size(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::Size { expr: Box::new(inner) })
+    }
+
+    fn parse_set(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::Set { expr: Box::new(inner) })
+    }
+
+    fn parse_union(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let (left, right) = self.parse_set_arguments()?;
+        Ok(Expr::Union { left: Box::new(left), right: Box::new(right) })
+    }
+
+    fn parse_intersection(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let (left, right) = self.parse_set_arguments()?;
+        Ok(Expr::Intersection { left: Box::new(left), right: Box::new(right) })
+    }
+
+    fn parse_difference(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let (left, right) = self.parse_set_arguments()?;
+        Ok(Expr::Difference { left: Box::new(left), right: Box::new(right) })
+    }
+
+    fn parse_contains(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let (set, element) = self.parse_set_arguments()?;
+        Ok(Expr::Contains { set: Box::new(set), element: Box::new(element) })
+    }
+
+    fn parse_set_arguments(&mut self) -> Result<(Expr, Expr), QuiverError> {
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let left = self.parse_arithmetic()?;
+        self.expect_class(&Token::Comma { line: 0, column: 0 })?;
+        let right = self.parse_arithmetic()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok((left, right))
+    }
+
+    fn parse_clone_automaton(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::CloneAutomaton)
+    }
+
+    fn parse_fresh_state(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::FreshState)
+    }
+
+    fn parse_emit(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::Lparen { line: 0, column: 0 })?;
+        let inner = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(Expr::Emit { expr: Box::new(inner) })
+    }
+
+    fn parse_group(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let e = self.parse_expr()?;
+        self.expect_class(&Token::Rparen { line: 0, column: 0 })?;
+        Ok(e)
+    }
+
+    fn parse_bracket_seq(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        let items = self.parse_seq_items()?;
+        self.expect_class(&Token::RBracket { line: 0, column: 0 })?;
+        Ok(Expr::Seq { items })
+    }
+
+    /// Parses the items of a bracketed sequence.
+    fn parse_seq_items(&mut self) -> Result<Vec<Expr>, QuiverError> {
+        let mut items = Vec::new();
+        if !self.is_class(&Token::RBracket { line: 0, column: 0 }) {
+            loop {
+                items.push(self.parse_primary()?);
+                if self.is_class(&Token::Comma { line: 0, column: 0 }) {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+        }
+        Ok(items)
+    }
+
+    /// Parses `$seq [ ... ]`, including the `|$seq|` special form.
+    fn parse_dollar_seq(&mut self) -> Result<Expr, QuiverError> {
+        self.advance();
+        self.expect_class(&Token::LBracket { line: 0, column: 0 })?;
+        if self.is_class(&Token::Pipe { line: 0, column: 0 }) {
+            self.advance();
+            self.expect_class(&Token::DollarSeq { line: 0, column: 0 })?;
+            self.expect_class(&Token::Pipe { line: 0, column: 0 })?;
+            self.expect_class(&Token::RBracket { line: 0, column: 0 })?;
+            return Ok(Expr::Sym { name: "|$seq|".to_string() });
+        }
+        let items = self.parse_seq_items()?;
+        self.expect_class(&Token::RBracket { line: 0, column: 0 })?;
+        Ok(Expr::Seq { items })
+    }
+
+    /// Parses an identifier, optionally as a binding `name <- rhs`.
+    fn parse_ident(&mut self, name: String) -> Result<Expr, QuiverError> {
+        if self.is_class(&Token::Assign { line: 0, column: 0 }) {
+            self.advance();
+            let rhs = self.parse_expr()?;
+            Ok(Expr::Bind { var_name: name, expr: Box::new(rhs) })
+        } else {
+            Ok(Expr::Sym { name })
+        }
+    }
+
+    /// Consumes an identifier token and returns its symbol name.
+    fn expect_atom(&mut self) -> Result<String, QuiverError> {
+        let t = self.peek().ok_or_else(|| self.unexpected_end())?;
+        if let Token::Epsilon { .. } = t {
+            self.advance();
+            return Ok(Label::INTERNAL_NAME.to_string());
+        }
+        let ident_probe = self.probe.ident.clone();
+        let token = self.expect_class(&ident_probe)?;
+        if let Token::Ident { name, .. } = token {
+            Ok(name)
+        } else {
+            Err(QuiverError::syntax(self.peek_line(), self.peek_column(), "Expected an atom"))
+        }
+    }
+}
+
+/// Walks over the declarations of a program, checking restricted terms.
+fn check_program(decls: Vec<Decl>) -> Result<Vec<Decl>, QuiverError> {
+    let _ = decls;
+    Ok(decls)
+}

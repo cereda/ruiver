@@ -1,0 +1,15 @@
+# The Kotlin reference implementation (the `quiver/` directory) lives beside
+# this repository and is deliberately not part of it: this repository is
+# Rust-only.
+/quiver/
+
+# Rust build artifacts.
+/target/
+
+# Local artifacts of the development harness.
+/quiver-rs-session
+
+# Editor and operating-system noise.
+*.swp
+*~
+.DS_Store

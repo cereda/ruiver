@@ -146,6 +146,26 @@ error: Epsilon cycle detected: q0 -> q1 -> q0
 error: Epsilon cycle detected: q1 -> q0 -> q1
 ```
 
+**Closed.** The states are now explored in the order they are discovered, the start
+state first, so that the report is the same in every run and the same as the report
+of the reference implementation.
+
+### The failures of the mapping carry a position
+
+The reference implementation reports a malformed mapping without a position, and
+this implementation reports the place of the malformation.
+
+```text
+# The reference implementation:
+error: line 0:col 0: Invalid FSM mapping: expected (state, symbol) -> (state, value)
+# This implementation:
+error: line 8:col 3: Invalid FSM mapping: expected (state, symbol) -> (state, value)
+```
+
+The position is more precise than the one of the reference implementation, and the
+text of the failure is the same. The position is the one of the arrow that is
+malformed, and the loader knows it.
+
 ### The exhaustion of the epsilon closure is not told apart
 
 A run that exhausts its budget inside the closure of the internal transitions reports
@@ -188,8 +208,9 @@ The work is split into the following changes, and every change is a branch of it
 
 1. ~~The formatting and the lints of the code: `cargo fmt` and a clean `cargo clippy`.~~
    **Done.**
-2. The shared program model: the summaries and the reports move to `program.rs`, so the
-   interactive session and the `inspect` command report the same facts.
+2. ~~The shared program model: the summaries and the reports move to `program.rs`, so the
+   interactive session and the `inspect` command report the same facts.~~
+   **Done.**
 3. The step-by-step recognizer and the debug session.
 4. The parity of the session: the symbols of the program, the cached rule index, the
    lexer-driven tokenization of the inputs and the debug session.
@@ -207,6 +228,6 @@ The differences above are closed by the following changes, one per difference:
 | The restricted terms are not checked | The `check_program` of the parser checks the reserved word `epsilon` and the generator `fresh-state()`. |
 | The failures of the loader lose their position | The failures keep their line and column on the way from the loader to the command line. |
 | The failures of a rule are swallowed | The matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
-| The cycle is reported from another state | The search for the cycle starts at the start state of the automaton. |
+| The cycle is reported from another state | **Closed:** the states are explored in the order they are discovered. |
 | The closure is not told apart from the fuel | The closure reports its own failure, with the number of the internal steps it took. |
 | A state named `epsilon` is refused | The mapping of the header accepts the reserved word where a state name is expected. |

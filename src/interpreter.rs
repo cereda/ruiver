@@ -1899,6 +1899,13 @@ fn may_be_internal_symbol(expr: &Expr) -> bool {
 }
 
 /// Finds a cycle among the internal transitions of the automaton.
+///
+/// The cycle is sought among the states that are reachable from the start state
+/// through any transition, and it is returned as the list of the states that
+/// form it, with the first state repeated at the end.
+///
+/// The states are explored in the order they are discovered, so that the report
+/// of the cycle is the same in every run.
 pub fn find_epsilon_cycle(automaton: &Automaton) -> Option<Vec<String>> {
     let reachable = reachable_states(automaton);
     let mut edges: std::collections::BTreeMap<String, Vec<String>> =
@@ -1920,13 +1927,21 @@ pub fn find_epsilon_cycle(automaton: &Automaton) -> Option<Vec<String>> {
     None
 }
 
-fn reachable_states(automaton: &Automaton) -> std::collections::HashSet<String> {
-    let mut reachable = std::collections::HashSet::new();
-    reachable.insert(automaton.start.clone());
+/// The states that are reachable from the start state, through any transition.
+///
+/// The states are returned in the order they are discovered, the start state
+/// first, so that the reports that depend on the order are the same in every
+/// run.
+fn reachable_states(automaton: &Automaton) -> Vec<String> {
+    let mut reachable = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    seen.insert(automaton.start.clone());
+    reachable.push(automaton.start.clone());
     let mut pending = vec![automaton.start.clone()];
     while let Some(state) = pending.pop() {
         for t in automaton.transitions.iter().filter(|it| it.from == state) {
-            if reachable.insert(t.to.clone()) {
+            if seen.insert(t.to.clone()) {
+                reachable.push(t.to.clone());
                 pending.push(t.to.clone());
             }
         }

@@ -25,185 +25,169 @@ const HYPHENATED_KEYWORDS: &[&str] = &[
     FRESH_STATE_KEYWORD,
 ];
 
-/// A single token produced by the Quiver lexer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Token {
-    Lparen {
-        line: usize,
-        column: usize,
-    },
-    Rparen {
-        line: usize,
-        column: usize,
-    },
-    LCurly {
-        line: usize,
-        column: usize,
-    },
-    RCurly {
-        line: usize,
-        column: usize,
-    },
-    LBracket {
-        line: usize,
-        column: usize,
-    },
-    RBracket {
-        line: usize,
-        column: usize,
-    },
-    Comma {
-        line: usize,
-        column: usize,
-    },
-    Arrow {
-        line: usize,
-        column: usize,
-    },
-    DoubleArrow {
-        line: usize,
-        column: usize,
-    },
-    Underscore {
-        line: usize,
-        column: usize,
-    },
-    DollarSeq {
-        line: usize,
-        column: usize,
-    },
-    Pipe {
-        line: usize,
-        column: usize,
-    },
-    Plus {
-        line: usize,
-        column: usize,
-    },
-    Minus {
-        line: usize,
-        column: usize,
-    },
-    Assign {
-        line: usize,
-        column: usize,
-    },
-    Semicolon {
-        line: usize,
-        column: usize,
-    },
-    Fn {
-        line: usize,
-        column: usize,
-    },
-    When {
-        line: usize,
-        column: usize,
-    },
-    BoolTrue {
-        line: usize,
-        column: usize,
-    },
-    BoolFalse {
-        line: usize,
-        column: usize,
-    },
-    Emit {
-        line: usize,
-        column: usize,
-    },
-    Include {
-        line: usize,
-        column: usize,
-    },
-    Each {
-        line: usize,
-        column: usize,
-    },
-    Size {
-        line: usize,
-        column: usize,
-    },
-    Set {
-        line: usize,
-        column: usize,
-    },
-    Union {
-        line: usize,
-        column: usize,
-    },
-    Intersection {
-        line: usize,
-        column: usize,
-    },
-    Difference {
-        line: usize,
-        column: usize,
-    },
-    Contains {
-        line: usize,
-        column: usize,
-    },
-    StateRef {
-        line: usize,
-        column: usize,
-    },
-    TransitionsFrom {
-        line: usize,
-        column: usize,
-    },
-    TargetsFrom {
-        line: usize,
-        column: usize,
-    },
-    SymbolsFrom {
-        line: usize,
-        column: usize,
-    },
-    IsEmpty {
-        line: usize,
-        column: usize,
-    },
-    CloneAutomaton {
-        line: usize,
-        column: usize,
-    },
-    FreshState {
-        line: usize,
-        column: usize,
-    },
-    Epsilon {
-        line: usize,
-        column: usize,
-    },
-    StringLit {
-        text: String,
-        line: usize,
-        column: usize,
-    },
-    Ident {
-        name: String,
-        line: usize,
-        column: usize,
-    },
-    IntLit {
-        num: String,
-        line: usize,
-        column: usize,
-    },
-    Comment {
-        text: String,
-        line: usize,
-        column: usize,
-    },
+/// Declares the tokens of the language.
+///
+/// Every token carries the line and the column it starts at, and the macro
+/// documents them once and for all. The tokens that carry a payload declare it
+/// with a field of type `String`, and the macro documents that field as well.
+macro_rules! tokens {
+    (
+        $(
+            $(#[$meta:meta])*
+            $variant:ident $( { $payload:ident : String } )?
+        ),* $(,)?
+    ) => {
+        /// A single token produced by the Quiver lexer.
+        ///
+        /// Every token carries the line and the column it starts at, so that the
+        /// errors of the parser may point at the place of the source that failed.
+        #[derive(Debug, Clone, PartialEq, Eq)]
+        pub enum Token {
+            $(
+                $(#[$meta])*
+                $variant {
+                    $(
+                        /// The text the token carries.
+                        $payload: String,
+                    )?
+                    /// The line the token starts at, counted from one.
+                    line: usize,
+                    /// The column the token starts at, counted from one.
+                    column: usize,
+                },
+            )*
+        }
+    };
+}
+
+tokens! {
+    /// The opening parenthesis, which groups a term or opens a pair.
+    Lparen,
+    /// The closing parenthesis, which closes a group or a pair.
+    Rparen,
+    /// The opening brace, which opens the body of a declaration or of a clause.
+    LCurly,
+    /// The closing brace, which closes the body of a declaration or of a clause.
+    RCurly,
+    /// The opening bracket, which opens a sequence.
+    LBracket,
+    /// The closing bracket, which closes a sequence.
+    RBracket,
+    /// The comma, which separates the elements of a pair, of a sequence and of a
+    /// list.
+    Comma,
+    /// The arrow `->`, which builds a pair and writes the mapping of the header.
+    Arrow,
+    /// The double arrow `=>`, which separates the parts of a declaration, of a
+    /// rule and of a clause.
+    DoubleArrow,
+    /// The underscore, the wildcard: it matches anything and binds nothing.
+    Underscore,
+    /// The keyword `$seq`, which opens a sequence.
+    DollarSeq,
+    /// The vertical bar, which marks the special sequence of sequences.
+    Pipe,
+    /// The plus, the operator of the addition.
+    Plus,
+    /// The minus, the operator of the subtraction.
+    Minus,
+    /// The assignment `<-`, which binds a name to a term.
+    Assign,
+    /// The semicolon, which separates the elements of a body.
+    Semicolon,
+    /// The keyword `fn`, which opens a function.
+    Fn,
+    /// The keyword `when`, which introduces the guard of a rule.
+    When,
+    /// The literal `true`.
+    BoolTrue,
+    /// The literal `false`.
+    BoolFalse,
+    /// The keyword `emit`, the primitive that prints a value.
+    Emit,
+    /// The keyword `include`, which includes another file.
+    Include,
+    /// The keyword `each`, which introduces a sweep.
+    Each,
+    /// The keyword `size`, the primitive that counts the elements of a collection.
+    Size,
+    /// The keyword `set`, the primitive that builds a set.
+    Set,
+    /// The keyword `union`, the primitive that joins two sets.
+    Union,
+    /// The keyword `intersection`, the primitive that keeps the common elements of
+    /// two sets.
+    Intersection,
+    /// The keyword `difference`, the primitive that keeps the elements of a set
+    /// that the other does not have.
+    Difference,
+    /// The keyword `contains`, the primitive that asks whether a set holds an
+    /// element.
+    Contains,
+    /// The keyword `$state`, the primitive that reads the current state.
+    StateRef,
+    /// The keyword `transitions-from`, the primitive that reads the transitions
+    /// that leave a state.
+    TransitionsFrom,
+    /// The keyword `targets-from`, the primitive that reads the targets of the
+    /// transitions that leave a state.
+    TargetsFrom,
+    /// The keyword `symbols-from`, the primitive that reads the symbols of the
+    /// transitions that leave a state.
+    SymbolsFrom,
+    /// The keyword `is-empty`, the primitive that asks whether a collection is
+    /// empty.
+    IsEmpty,
+    /// The keyword `clone-automaton`, the primitive that copies the automaton.
+    CloneAutomaton,
+    /// The keyword `fresh-state`, the generator that mints a new state.
+    FreshState,
+    /// The reserved word `epsilon`, which denotes the internal transition.
+    Epsilon,
+    /// A string literal, whose text is the content of the quotes.
+    StringLit { text: String },
+    /// An identifier, whose name is the text of the identifier.
+    Ident { name: String },
+    /// An integer literal, whose text is the run of digits.
+    IntLit { num: String },
+    /// A comment, whose text is the body of the comment, without the `#`.
+    Comment { text: String },
 }
 
 /// Lexes a Quiver source string into a list of tokens.
+///
+/// The lexer skips the whitespace, keeps the comments as tokens, and reports the
+/// characters it does not expect as a [`QuiverError`].
+///
+/// # Errors
+///
+/// The function fails when the source holds a character that may not start a
+/// token, an unterminated string literal, or a `<` that is not the start of an
+/// assignment.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::lexer::{lex, Token};
+///
+/// let tokens = lex("(q0, a)").unwrap();
+/// assert_eq!(tokens.first(), Some(&Token::Lparen { line: 1, column: 1 }));
+/// ```
 pub fn lex(source: &str) -> Result<Vec<Token>, QuiverError> {
     Lexer::new(source).lex()
 }
 
 impl Token {
+    /// The line the token starts at.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::lexer::{lex, Token};
+    ///
+    /// let tokens = lex("\n  (") .unwrap();
+    /// assert_eq!(tokens[0].line(), 2);
+    /// ```
     pub fn line(&self) -> usize {
         match self {
             Token::Lparen { line, .. } => *line,
@@ -250,6 +234,16 @@ impl Token {
         }
     }
 
+    /// The column the token starts at.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::lexer::lex;
+    ///
+    /// let tokens = lex("  (") .unwrap();
+    /// assert_eq!(tokens[0].column(), 3);
+    /// ```
     pub fn column(&self) -> usize {
         match self {
             Token::Lparen { column, .. } => *column,
@@ -302,6 +296,19 @@ impl Token {
         discriminant(self) == discriminant(other)
     }
 
+    /// The name of the class of the token, which is the name of its variant.
+    ///
+    /// The parser uses the class of a token to tell one token from another
+    /// without looking at its payload.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::lexer::lex;
+    ///
+    /// let tokens = lex("a") .unwrap();
+    /// assert_eq!(tokens[0].class_name(), "Ident");
+    /// ```
     pub fn class_name(&self) -> &'static str {
         match self {
             Token::Lparen { .. } => "Lparen",

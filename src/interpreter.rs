@@ -1,14 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The interpreter: matching, evaluation, recognition, and step logic.
+//! The interpreter of the language.
+//!
+//! The module owns the semantics of Quiver:
+//!
+//! - [`match_term`] matches a pattern against a subject and produces the bindings
+//!   of the variables;
+//! - [`eval_expr`] evaluates an expression in an environment;
+//! - [`step`] takes one transition, fires the rules that match it and returns the
+//!   next state;
+//! - [`recognize`] and [`recognize_nondet`] recognize an input, deterministically
+//!   or not;
+//! - [`build_rule_index`] indexes the rules by the head of their pattern, so that a
+//!   step only consults the rules that may fire;
+//! - [`apply_sweep`] runs a sweep over the transitions of the automaton.
+//!
+//! The subject of a rule is the transition being taken, written as a pair of pairs:
+//! `((from, symbol), (to, value))`. A clause whose right-hand side is a pair of
+//! that shape replaces a transition, and a clause whose right-hand side is the key
+//! alone removes one.
 
 use crate::error::{QuiverError, RuntimeError};
 use crate::model::*;
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
 
-/// Matches a pattern [expr] against a [subject], producing an [Env] of variable
-/// bindings, or None when the match fails.
+/// Matches a pattern against a subject, producing the bindings of the variables.
+///
+/// The result is `None` when the pattern does not match the subject, and the
+/// environment of the bindings otherwise. The bindings of the environment that
+/// the caller holds are carried over, so that a match extends an environment
+/// instead of replacing it.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::match_term;
+/// use quiver_rs::model::{Expr, Value};
+///
+/// let pattern = Expr::sym("a");
+/// let subject = Value::symbol("a");
+/// assert!(match_term(&pattern, &subject, &Default::default()).is_some());
+/// ```
 pub fn match_term(expr: &Expr, subject: &Value, env: &Env) -> Option<Env> {
     match expr {
         Expr::Sym { name } => match_sym(name, subject, env),
@@ -519,13 +552,32 @@ fn eval_application(
 }
 
 /// The fuel budget of a run: the number of steps it may still take.
+///
+/// The fuel bounds the work of a run, so that a program that never finishes is
+/// reported instead of hanging. The budget is consumed one step at a time, and
+/// the failure names the number of steps that were taken.
 pub struct Fuel {
+    /// The total number of steps the budget allows.
     pub budget: u64,
+
+    /// The number of steps the budget still allows.
     pub remaining: u64,
+
+    /// The number of steps that were taken so far.
     pub taken: u64,
 }
 
 impl Fuel {
+    /// Builds a budget of a given number of steps.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::interpreter::Fuel;
+    ///
+    /// let mut fuel = Fuel::new(10);
+    /// assert_eq!(fuel.remaining, 10);
+    /// ```
     pub fn new(budget: u64) -> Self {
         Fuel {
             budget,
@@ -534,6 +586,22 @@ impl Fuel {
         }
     }
 
+    /// Consumes one step of the budget.
+    ///
+    /// # Errors
+    ///
+    /// The method fails when the budget is exhausted: the failure names the number
+    /// of steps that were taken and the option that raises the budget.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::interpreter::Fuel;
+    ///
+    /// let mut fuel = Fuel::new(1);
+    /// assert!(fuel.consume().is_ok());
+    /// assert!(fuel.consume().is_err());
+    /// ```
     pub fn consume(&mut self) -> Result<(), RuntimeError> {
         if self.remaining == 0 {
             return Err(RuntimeError::FuelExhausted(format!(
@@ -547,15 +615,35 @@ impl Fuel {
     }
 }
 
+/// The default number of steps a run may take before its fuel is exhausted.
+///
+/// The constant is the same one the model exposes, and it is the default of the
+/// `--max-steps` option of the command line.
 pub const DEFAULT_MAX_STEPS: u64 = 10_000;
 
 /// The outcome of a single step of the adaptive automaton.
 pub struct StepResult {
+    /// The state the automaton rests in after the step, when the step was taken.
     pub next_state: Option<String>,
+
+    /// Whether the automaton rests in an accepting state after the step.
     pub accepted: bool,
 }
 
 impl StepResult {
+    /// Builds the outcome of a step that reached a state.
+    ///
+    /// The result is not accepting: a step that reaches a state says nothing about
+    /// the acceptance, which the caller decides.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::interpreter::StepResult;
+    ///
+    /// let result = StepResult::new(Some("q1".to_string()));
+    /// assert_eq!(result.next_state.as_deref(), Some("q1"));
+    /// ```
     pub fn new(next_state: Option<String>) -> Self {
         StepResult {
             next_state,
@@ -563,7 +651,30 @@ impl StepResult {
         }
     }
 }
-/// A single step of the adaptive automaton (deterministic).
+
+/// Takes one step of the adaptive automaton, deterministically.
+///
+/// The step fires the rules of the strategy that match the transition being taken,
+/// and the rules may rewrite the automaton. The result holds the state the
+/// automaton rests in and whether that state accepts.
+///
+/// # Errors
+///
+/// The function fails when the fuel is exhausted, or when a rule that fires fails
+/// while it computes a value.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::{step, Fuel};
+/// use quiver_rs::model::{Automaton, Label};
+///
+/// let mut automaton = Automaton::new("q0");
+/// let mut fuel = Fuel::new(10);
+/// let label = Label::Symbol { name: "a".to_string() };
+/// let result = step("q0", &label, &mut automaton, None, false, &mut fuel).unwrap();
+/// assert_eq!(result.next_state, None);
+/// ```
 pub fn step(
     state: &str,
     label: &Label,
@@ -838,7 +949,23 @@ fn apply_clause(
     }
 }
 
-/// True when [pattern] is type-compatible with [subject] at the root level.
+/// True when a pattern is type-compatible with a subject at the root level.
+///
+/// A pattern that holds a symbol matches a symbol, a pattern that holds a pair
+/// matches a pair, and a wildcard or a variable matches a value of any type.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::type_compatible;
+/// use quiver_rs::model::{Expr, Value};
+///
+/// assert!(type_compatible(&Expr::sym("a"), &Value::symbol("a")));
+/// assert!(!type_compatible(
+///     &Expr::sym("a"),
+///     &Value::IntVal { n: num_bigint::BigInt::from(1) },
+/// ));
+/// ```
 pub fn type_compatible(pattern: &Expr, subject: &Value) -> bool {
     pattern_type(pattern).is_none_or(|t| t == subject.r#type())
 }
@@ -884,16 +1011,36 @@ pub fn pattern_type(expr: &Expr) -> Option<ValueType> {
     }
 }
 
-/// Head-key categories.
+/// The categories of the head of a pattern.
+///
+/// The categories are the keys of the index of the rules: a step consults only the
+/// rules whose head may match the subject.
 pub mod head_keys {
+    /// The head is a symbol.
     pub const SYMBOL: &str = "Symbol";
+
+    /// The head is a pair.
     pub const PAIR: &str = "Pair";
+
+    /// The head is a sequence.
     pub const SEQ: &str = "Seq";
+
+    /// The head is an integer.
     pub const INT: &str = "IntVal";
+
+    /// The head is a boolean.
     pub const BOOL: &str = "BoolVal";
+
+    /// The head is a function.
     pub const FUNC: &str = "Func";
+
+    /// The head is a set.
     pub const SET: &str = "Set";
+
+    /// The head matches a value of any type.
     pub const ANY: &str = "Any";
+
+    /// The categories of the subject of a rule, in the order the index holds them.
     pub const SUBJECT_KEYS: &[&str] = &[SYMBOL, PAIR, SEQ, INT, BOOL, FUNC, SET];
 }
 
@@ -1397,13 +1544,39 @@ fn symbol_names(v: &Value) -> Option<Vec<String>> {
 
 /// One element of a non-deterministic frontier: the current state together with
 /// that path's own automaton clone.
+///
+/// The paths of a non-deterministic run are independent: each of them carries its
+/// own copy of the automaton, so that the rules of one path do not affect the
+/// others.
 #[derive(Clone)]
 pub struct FrontierState {
+    /// The state the path rests in.
     pub state: String,
+
+    /// The copy of the automaton the path carries.
     pub automaton: Automaton,
 }
 
-/// Non-deterministic recognition.
+/// Recognizes an input along every accepting path.
+///
+/// The result is `true` when at least one path consumes the whole input and rests
+/// in an accepting state.
+///
+/// # Errors
+///
+/// The function fails when the fuel is exhausted, or when a rule that fires fails
+/// while it computes a value.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::recognize_nondet;
+/// use quiver_rs::model::Automaton;
+///
+/// let automaton = Automaton::new("q0");
+/// let input = vec!["a".to_string()];
+/// assert!(!recognize_nondet(&input, &automaton, None, false, 100).unwrap());
+/// ```
 pub fn recognize_nondet(
     input: &[String],
     automaton: &Automaton,

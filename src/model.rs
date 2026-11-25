@@ -8,17 +8,20 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
 /// The default fuel budget: the maximum number of steps a run may take before
-/// a [FuelExhausted] aborts it.
+/// a [crate::error::RuntimeError::FuelExhausted] aborts it.
 pub const DEFAULT_MAX_STEPS: u64 = 10_000;
 
-/// The default iteration cap of a [StrategyKind::REPEAT] strategy.
+/// The default iteration cap of a [StrategyKind::Repeat] strategy.
 pub const DEFAULT_MAX_ITERATIONS: usize = 100;
 
 /// The label of a transition: the symbol it reacts to, or the internal marker.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Label {
     /// A transition that reacts to a symbol of the alphabet.
-    Symbol { name: String },
+    Symbol {
+        /// The name of the symbol the transition reacts to.
+        name: String,
+    },
 
     /// The internal marker: the transition taken without consuming a symbol.
     Internal,
@@ -78,34 +81,63 @@ pub fn quote_symbol_name(name: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Value {
     /// An atomic symbol such as `a`, `b`, `q0` or a state name.
-    Symbol { label: Label },
+    Symbol {
+        /// The label of the symbol.
+        label: Label,
+    },
 
     /// A binary tuple `(left, right)`.
-    Pair { left: Box<Value>, right: Box<Value> },
+    Pair {
+        /// The left half of the pair.
+        left: Box<Value>,
+
+        /// The right half of the pair.
+        right: Box<Value>,
+    },
 
     /// A sequence of values, produced by the `$seq [ ... ]` construct.
-    Seq { items: Vec<Value> },
+    Seq {
+        /// The elements of the sequence, in order.
+        items: Vec<Value>,
+    },
 
     /// An integer value, produced by integer literals and arithmetic.
-    IntVal { n: BigInt },
+    IntVal {
+        /// The number the value holds.
+        n: BigInt,
+    },
 
     /// A boolean value (`true` or `false`).
-    BoolVal { b: bool },
+    BoolVal {
+        /// The truth the value holds.
+        b: bool,
+    },
 
     /// A closure: parameters, body, and the environment captured at definition.
     Func {
+        /// The names of the parameters of the closure.
         params: Vec<String>,
+
+        /// The body of the closure.
         body: Expr,
+
+        /// The environment the closure captured when it was defined.
         env: Env,
     },
 
     /// A clone of the current automaton, produced by `clone-automaton()`.
-    Automaton { automaton: Automaton },
+    Automaton {
+        /// The copy of the automaton.
+        automaton: Automaton,
+    },
 
     /// A set of values, produced by the set primitives.
     ///
     /// Elements keep insertion order and are deduplicated by equality.
-    Set { items: Vec<Value> },
+    Set {
+        /// The elements of the set, in the order they were added.
+        items: Vec<Value>,
+    },
 }
 
 impl Value {
@@ -182,15 +214,34 @@ impl Value {
 }
 
 /// The static type tags used by Quiver's type-safe rule application.
+///
+/// The type of a value decides whether a pattern may match it: a pattern that
+/// holds a symbol matches a symbol, and a wildcard or a variable matches a value
+/// of any type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ValueType {
+    /// A symbol.
     Symbol,
+
+    /// An integer.
     Int,
+
+    /// A boolean.
     Bool,
+
+    /// A pair.
     Pair,
+
+    /// A sequence.
     Seq,
+
+    /// A function.
     Func,
+
+    /// A copy of an automaton.
     Automaton,
+
+    /// A set.
     Set,
 }
 
@@ -308,6 +359,8 @@ impl Automaton {
     }
 }
 
+/// One transition of the automaton: it leaves a state, reacts to a label and
+/// reaches a state, carrying a value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Transition {
     /// The source state name.
@@ -340,16 +393,32 @@ pub struct Clause {
     pub right: ClauseRight,
 }
 
+/// The right-hand side of a clause: what the clause does when it matches.
+///
+/// The three shapes are the term that is inserted, the wildcard that removes the
+/// transition of the subject, and the nested blocks: a plain one and a sweep.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ClauseRight {
     /// A term to insert or match, appearing on the right of `=>`.
-    Rhs { expr: Expr },
+    Rhs {
+        /// The term the clause inserts.
+        expr: Expr,
+    },
+
     /// The wildcard `_`, meaning "no term".
     Wildcard,
+
     /// A nested block of clauses, written `{ ... }`.
-    Block { clauses: Vec<Clause> },
+    Block {
+        /// The clauses of the block, in order.
+        clauses: Vec<Clause>,
+    },
+
     /// A sweep, written `each <pattern> => { ... }`.
-    Sweep { clauses: Vec<Clause> },
+    Sweep {
+        /// The clauses of the sweep, in order.
+        clauses: Vec<Clause>,
+    },
 }
 
 /// The kind of rewriting strategy used to select which rule fires on a subject.
@@ -380,82 +449,178 @@ pub struct Strategy {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Expr {
     /// A symbol reference: a literal name, a variable (`$x`), or `_`.
-    Sym { name: String },
+    Sym {
+        /// The name of the symbol or of the variable.
+        name: String,
+    },
 
     /// The internal marker: the reserved word `epsilon`.
     Epsilon,
 
     /// A binary tuple `(left, right)`.
-    Pair { left: Box<Expr>, right: Box<Expr> },
+    Pair {
+        /// The left half of the pair.
+        left: Box<Expr>,
+
+        /// The right half of the pair.
+        right: Box<Expr>,
+    },
 
     /// A sequence literal `[a, b, c]` (also written `$seq [ ... ]`).
-    Seq { items: Vec<Expr> },
+    Seq {
+        /// The elements of the sequence, in order.
+        items: Vec<Expr>,
+    },
 
     /// A transition arrow `(a, b) -> (c, d)`, matched structurally as a pair of pairs.
-    Arrow { left: Box<Expr>, right: Box<Expr> },
+    Arrow {
+        /// The key of the transition.
+        left: Box<Expr>,
+
+        /// The target of the transition.
+        right: Box<Expr>,
+    },
 
     /// Integer addition, e.g. `y + 1`; evaluated rather than matched.
-    Plus { left: Box<Expr>, right: Box<Expr> },
+    Plus {
+        /// The left operand.
+        left: Box<Expr>,
+
+        /// The right operand.
+        right: Box<Expr>,
+    },
 
     /// An integer literal such as `1`.
-    IntLit { n: BigInt },
+    IntLit {
+        /// The number the literal holds.
+        n: BigInt,
+    },
 
     /// Integer subtraction, e.g. `y - 1`; evaluated rather than matched.
-    Minus { left: Box<Expr>, right: Box<Expr> },
+    Minus {
+        /// The left operand.
+        left: Box<Expr>,
+
+        /// The right operand.
+        right: Box<Expr>,
+    },
 
     /// A binding `x <- y`, evaluating `y` and making it available as `x`.
-    Bind { var_name: String, expr: Box<Expr> },
+    Bind {
+        /// The name the binding introduces.
+        var_name: String,
+
+        /// The term the binding evaluates.
+        expr: Box<Expr>,
+    },
 
     /// The wildcard `_`, matching any term.
     Wildcard,
 
     /// Boolean literal: `true` or `false`.
-    BoolLit { b: bool },
+    BoolLit {
+        /// The truth the literal holds.
+        b: bool,
+    },
 
     /// Function abstraction: `fn p1, p2 => body`.
     Fun {
+        /// The names of the parameters of the function.
         params: Vec<String>,
+
+        /// The body of the function.
         body: Box<Expr>,
     },
 
     /// Function application: `fn(arg)`.
-    App { fn_: Box<Expr>, arg: Box<Expr> },
+    App {
+        /// The function that is applied.
+        fn_: Box<Expr>,
+
+        /// The argument of the application.
+        arg: Box<Expr>,
+    },
 
     /// Output: `emit(expr)` prints the value of expr to stdout during evaluation.
-    Emit { expr: Box<Expr> },
+    Emit {
+        /// The term whose value is printed.
+        expr: Box<Expr>,
+    },
 
     /// Current state symbol: `$state`.
     StateRef,
 
     /// All transitions from a state: `transitions-from(state)`.
-    TransitionsFrom { state: Box<Expr> },
+    TransitionsFrom {
+        /// The state whose transitions are read.
+        state: Box<Expr>,
+    },
 
     /// The distinct targets of the transitions leaving a state: `targets-from(state)`.
-    TargetsFrom { state: Box<Expr> },
+    TargetsFrom {
+        /// The state whose targets are read.
+        state: Box<Expr>,
+    },
 
     /// The distinct symbols of the transitions leaving a state: `symbols-from(state)`.
-    SymbolsFrom { state: Box<Expr> },
+    SymbolsFrom {
+        /// The state whose symbols are read.
+        state: Box<Expr>,
+    },
 
     /// The emptiness test: `is-empty(expr)`.
-    IsEmpty { expr: Box<Expr> },
+    IsEmpty {
+        /// The term whose emptiness is tested.
+        expr: Box<Expr>,
+    },
 
     /// The size of a sequence: `size(expr)`.
-    Size { expr: Box<Expr> },
+    Size {
+        /// The term whose size is read.
+        expr: Box<Expr>,
+    },
 
     /// The set constructor: `set(seq)`.
-    Set { expr: Box<Expr> },
+    Set {
+        /// The sequence whose elements make the set.
+        expr: Box<Expr>,
+    },
 
     /// The union of two sets: `union(left, right)`.
-    Union { left: Box<Expr>, right: Box<Expr> },
+    Union {
+        /// The first set.
+        left: Box<Expr>,
+
+        /// The second set.
+        right: Box<Expr>,
+    },
 
     /// The intersection of two sets: `intersection(left, right)`.
-    Intersection { left: Box<Expr>, right: Box<Expr> },
+    Intersection {
+        /// The first set.
+        left: Box<Expr>,
+
+        /// The second set.
+        right: Box<Expr>,
+    },
 
     /// The difference of two sets: `difference(left, right)`.
-    Difference { left: Box<Expr>, right: Box<Expr> },
+    Difference {
+        /// The set the difference is taken from.
+        left: Box<Expr>,
+
+        /// The set whose elements are removed.
+        right: Box<Expr>,
+    },
 
     /// The membership test: `contains(set, element)`.
-    Contains { set: Box<Expr>, element: Box<Expr> },
+    Contains {
+        /// The set the test looks into.
+        set: Box<Expr>,
+
+        /// The element the test looks for.
+        element: Box<Expr>,
+    },
 
     /// Clone the current automaton: `clone-automaton()`.
     CloneAutomaton,

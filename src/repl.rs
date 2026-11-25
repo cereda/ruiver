@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A simple terminal-independent REPL reading lines from standard input.
+//! The loop of the interactive session.
+//!
+//! The module reads the lines from the standard input, hands them to the session
+//! and prints the lines the session answers with. It knows nothing of the
+//! terminal: the line editing, the completion and the history live in the
+//! terminal layer.
 
 use crate::colour::{LineKind, Palette, ReportLine};
 use crate::session::QuiverSession;
@@ -12,6 +17,18 @@ const BANNER: &[&str] = &[
     "",
 ];
 
+/// Starts the interactive session, optionally loading a program first.
+///
+/// The program is loaded before the session reads its first line, and the report
+/// of the load is printed as the report of any other command.
+///
+/// # Examples
+///
+/// ```no_run
+/// use quiver_rs::repl::run_repl_with_load;
+///
+/// run_repl_with_load(Some("program.quiver"));
+/// ```
 pub fn run_repl_with_load(load: Option<&str>) {
     let mut session = QuiverSession::new();
     let palette = Palette::new(crate::colour::standard_output_paints());

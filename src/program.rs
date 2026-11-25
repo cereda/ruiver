@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Program loading and the top-level [runQuiver] entry point.
+//! The loader of the programs and the reports of the tool.
+//!
+//! The module turns the declarations of the parser into a program: it resolves
+//! the includes, builds the automaton of the header and decides the strategy the
+//! run consults. It also owns [`run_quiver`], the entry point of the library.
 
 use crate::error::{QuiverError, RuntimeError};
 use crate::interpreter::{check_epsilon_cycles, recognize, recognize_nondet};
@@ -70,10 +74,20 @@ pub fn load_body(
 /// The outcome of loading a Quiver program.
 #[derive(Debug, Clone)]
 pub struct LoadedProgram {
+    /// The header of the program, when it declares one.
     pub fsm: Option<Decl>,
+
+    /// The top-level rules of the program, in source order.
     pub rules: Vec<Rule>,
+
+    /// The strategies the program declares, in source order.
     pub strategies: Vec<Strategy>,
+
+    /// The strategy the run consults: the one the header names, or the top-level
+    /// rules with the `first` kind.
     pub active_strategy: Strategy,
+
+    /// The automaton the header declares.
     pub automaton: Automaton,
 }
 
@@ -169,9 +183,17 @@ pub fn build_automaton(fsm: Option<&Decl>) -> Result<Automaton, QuiverError> {
 /// A transition declared in the `mapping` block.
 #[derive(Debug, Clone)]
 pub struct MappingEntry {
+    /// The name of the state the transition leaves.
     pub from: String,
+
+    /// The label of the transition: the symbol it reacts to, or the internal
+    /// marker.
     pub label: Label,
+
+    /// The name of the state the transition reaches.
     pub to: String,
+
+    /// The expression that holds the value of the transition.
     pub value: Expr,
 }
 

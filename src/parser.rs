@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Quiver lexer and parser.
+//! The parser of the language.
+//!
+//! The parser is a recursive-descent one over the tokens of the lexer. It turns a
+//! source into a list of [`Decl`], and it ends with a check of the terms that the
+//! language reserves.
 
 use crate::error::QuiverError;
 use crate::lexer::{Token, lex};
@@ -12,21 +16,59 @@ use num_bigint::BigInt;
 pub enum Decl {
     /// The `@fsm => { ... }` header.
     Fsm {
+        /// The name of the initial state.
         start: String,
+
+        /// The names of the accepting states.
         accepting: Vec<String>,
+
+        /// The arrows of the mapping, one per transition of the automaton.
         mapping: Vec<Expr>,
+
+        /// The name of the strategy the run consults, when the header names one.
         strategy_label: Option<String>,
+
+        /// The input the run recognizes, when the header declares one.
         input: Option<Vec<String>>,
     },
+
     /// A top-level rewrite rule declaration.
-    RuleDecl { rule: Rule },
+    RuleDecl {
+        /// The rule the declaration holds.
+        rule: Rule,
+    },
+
     /// A `strategy` declaration.
-    StrategyDecl { strategy: Strategy },
+    StrategyDecl {
+        /// The strategy the declaration holds.
+        strategy: Strategy,
+    },
+
     /// An `include "file.quiver"` directive.
-    IncludeDecl { path: String },
+    IncludeDecl {
+        /// The path of the included file, as it is written in the source.
+        path: String,
+    },
 }
 
-/// Lexes and parses [source] into a list of [Decl], checking restricted terms.
+/// Lexes and parses a source into a list of [`Decl`], checking the restricted terms.
+///
+/// The function is the entry point of the parser: it lexes the source, parses the
+/// declarations and then checks the terms that the language reserves.
+///
+/// # Errors
+///
+/// The function fails when the source holds an unexpected token, or a term that
+/// may not appear where it appears.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::parser::{Decl, parse_source};
+///
+/// let decls = parse_source("@fsm => { start => q0 }").unwrap();
+/// assert!(matches!(decls[0], Decl::Fsm { .. }));
+/// ```
 pub fn parse_source(source: &str) -> Result<Vec<Decl>, QuiverError> {
     let tokens = lex(source)?;
     let mut parser = Parser::new(tokens);

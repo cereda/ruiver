@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The interactive REPL session (terminal-independent).
+//! The state of an interactive session, without a terminal.
+//!
+//! The session holds the program that was loaded, the strategy the user chose,
+//! the flags of the trace and of the non-determinism, and it answers the commands
+//! of the session with the lines they print. It knows nothing of the terminal, so
+//! that it may be tested on its own.
 
 use crate::colour::{LineKind, ReportLine};
 use crate::model::*;
@@ -13,35 +18,69 @@ const NO_INPUT: &str = "the program declares no input; give one on the command l
 pub struct QuiverSession {
     /// The program loaded in the session, or null when it holds none.
     pub program: Option<ProgramSummary>,
+
     /// The strategy the user selected, or null when the strategy of the program is active.
     pub chosen: Option<Strategy>,
+
     /// Whether step tracing is enabled.
     pub trace: bool,
+
     /// Whether non-deterministic recognition is enabled.
     pub nondet: bool,
+
     /// Maximum number of steps.
     pub max_steps: u64,
 }
 
+/// The summary of the program a session holds.
 #[derive(Debug, Clone)]
 pub struct ProgramSummary {
+    /// The path of the file the program was loaded from.
     pub path: String,
+
+    /// The top-level rules of the program, in source order.
     pub rules: Vec<Rule>,
+
+    /// The strategies the program declares, in source order.
     pub strategies: Vec<Strategy>,
+
+    /// The strategy the run consults.
     pub active_strategy: Strategy,
+
+    /// The automaton the header declares.
     pub automaton: Automaton,
+
+    /// The facts of the header of the automaton.
     pub header: HeaderFacts,
 }
 
+/// The facts of the header of an automaton.
 #[derive(Debug, Clone)]
 pub struct HeaderFacts {
+    /// Whether the program declares a header at all.
     pub present: bool,
+
+    /// The name of the initial state, when the header declares one.
     pub start: Option<String>,
+
+    /// The names of the accepting states.
     pub accepting: Vec<String>,
+
+    /// The input the run recognizes, when the header declares one.
     pub input: Option<Vec<String>>,
 }
 
 impl QuiverSession {
+    /// Builds an empty session: no program, no strategy, and both flags off.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let session = QuiverSession::new();
+    /// assert!(session.program.is_none());
+    /// ```
     pub fn new() -> Self {
         QuiverSession {
             program: None,
@@ -138,6 +177,17 @@ impl QuiverSession {
         ))]
     }
 
+    /// Turns the step tracing on or off.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let mut session = QuiverSession::new();
+    /// session.set_trace(true);
+    /// assert!(session.trace);
+    /// ```
     pub fn set_trace(&mut self, enabled: bool) -> Vec<ReportLine> {
         self.trace = enabled;
         vec![ReportLine::new(if enabled {
@@ -147,6 +197,17 @@ impl QuiverSession {
         })]
     }
 
+    /// Turns the non-deterministic recognition on or off.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let mut session = QuiverSession::new();
+    /// session.set_nondet(true);
+    /// assert!(session.nondet);
+    /// ```
     pub fn set_nondet(&mut self, enabled: bool) -> Vec<ReportLine> {
         self.nondet = enabled;
         vec![ReportLine::new(if enabled {
@@ -156,6 +217,17 @@ impl QuiverSession {
         })]
     }
 
+    /// Clears the program and the flags of the session.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let mut session = QuiverSession::new();
+    /// session.reset();
+    /// assert!(session.program.is_none());
+    /// ```
     pub fn reset(&mut self) -> Vec<ReportLine> {
         self.program = None;
         self.chosen = None;
@@ -213,6 +285,19 @@ impl QuiverSession {
         }
     }
 
+    /// The report of the rules the session holds.
+    ///
+    /// The report lists the rules of the active strategy, one per line, and names
+    /// the strategy at the end.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let session = QuiverSession::new();
+    /// assert_eq!(session.rules_report()[0].text, "(no rules loaded)");
+    /// ```
     pub fn rules_report(&self) -> Vec<ReportLine> {
         let prog = match self.summary() {
             Some(p) => p,
@@ -249,6 +334,17 @@ impl ProgramSummary {
 }
 
 /// The verdict of a recognition.
+///
+/// The verdict is green when the input is recognized and red when it is not.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::session::verdict;
+///
+/// assert_eq!(verdict(true).text, "true");
+/// assert_eq!(verdict(false).text, "false");
+/// ```
 pub fn verdict(result: bool) -> ReportLine {
     ReportLine::with_kind(
         if result { "true" } else { "false" }.to_string(),
@@ -330,7 +426,10 @@ fn load_report(summary: &ProgramSummary) -> Vec<ReportLine> {
 
 /// The outcome of executing one line at the session.
 pub struct ReplResult {
+    /// The lines the command prints.
     pub lines: Vec<ReportLine>,
+
+    /// Whether the session must end after the line.
     pub finished: bool,
 }
 

@@ -186,7 +186,8 @@ steps.
 
 The work is split into the following changes, and every change is a branch of its own:
 
-1. The formatting and the lints of the code: `cargo fmt` and a clean `cargo clippy`.
+1. ~~The formatting and the lints of the code: `cargo fmt` and a clean `cargo clippy`.~~
+   **Done.**
 2. The shared program model: the summaries and the reports move to `program.rs`, so the
    interactive session and the `inspect` command report the same facts.
 3. The step-by-step recognizer and the debug session.

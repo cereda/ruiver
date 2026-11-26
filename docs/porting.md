@@ -39,6 +39,26 @@ The reference implementation prints the kind of a strategy with the name of the 
 (`first`, `all`, `repeat`). The wording is aligned with the reference implementation
 where the reports are ported.
 
+### The unexpected tokens are named by their class
+
+The reference implementation prints the unexpected token of an input line as the object
+it is, and the object is printed with the identity of the instance:
+
+```text
+error: line 0:col 0: Unexpected token in the input: br.usp.poli.lta.cereda.quiver.Token$Plus@1bd4fdd
+```
+
+The identity changes from one run to the next, and it cannot be reproduced by another
+implementation. This implementation prints the name of the class of the token:
+
+```text
+error: line 0:col 0: Unexpected token in the input: Plus
+```
+
+The position is the one of the reference implementation: the structural tokens are
+shared values there, and they carry no position of their own, so a failure that points
+at one of them is reported at the origin.
+
 ## The differences that are still to be closed
 
 The following gaps are known, and they are the work that remains for the port to be
@@ -66,8 +86,8 @@ The reference implementation refuses two constructs where they may not appear, a
 
 | Feature | Reference implementation | Here |
 |---|---|---|
-| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, without `:debug` |
-| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the session and the recognizer are here, the commands are not |
+| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, in the session; the registry of the commands and their aliases are not |
+| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the same |
 | Prompt | `quiver> ` and `quiver-debug> ` | absent |
 | Banner | three lines, suppressible with `--no-banner` | two lines, not suppressible |
 | Completion | four lanes: commands, arguments, files and symbols | a stub |
@@ -235,6 +255,32 @@ The interactive debug session shares the automaton with the program, the way the
 reference implementation does, and the program keeps the mutations when the debug
 session ends.
 
+### The input lines were tokenized by hand
+
+The reference implementation reads the input line of a recognition with the lexer of
+the language: a bare token is one symbol, a quoted string is one symbol, an integer is
+one symbol, the commas separate the symbols, and the comments are ignored.
+
+This implementation split the line by hand, on the commas and on the blanks, and it
+therefore read a quoted string with spaces as two symbols, and it accepted the
+reserved word `epsilon` as the name of a symbol.
+
+**Closed.** The line is read with the lexer of the language, and the reserved word
+`epsilon` is refused the way the reference implementation refuses it:
+
+```text
+error: line 1:col 1: epsilon is reserved: it denotes the internal transition; write "epsilon" for the symbol
+```
+
+### The symbols of the program were computed on every command
+
+The reference implementation computes the symbols of the loaded program once, when the
+program is loaded, and they are the ones the completion offers. This implementation
+computed them again on every command that needed them.
+
+**Closed.** The symbols are computed when the program is loaded, and they are held by
+the session, which offers them through `QuiverSession::symbols`.
+
 ## The plan to close the gaps
 
 The work is split into the following changes, and every change is a branch of its own:
@@ -246,8 +292,9 @@ The work is split into the following changes, and every change is a branch of it
    **Done.**
 3. ~~The step-by-step recognizer and the debug session.~~
    **Done.**
-4. The parity of the session: the symbols of the program, the cached rule index, the
-   lexer-driven tokenization of the inputs and the debug session.
+4. ~~The parity of the session: the symbols of the program, the cached rule index, the
+   lexer-driven tokenization of the inputs and the debug session.~~
+   **Done.**
 5. The commands of the interactive session, with their aliases, their arguments and the
    exact wording of the help.
 6. The terminal layer: the line editing, the completion, the highlighting and the
@@ -267,3 +314,5 @@ The differences above are closed by the following changes, one per difference:
 | A state named `epsilon` is refused | The mapping of the header accepts the reserved word where a state name is expected. |
 | The rule index is rebuilt on every step | **Closed:** the index is built once, when the program is loaded. |
 | The automaton of the session was restored before every recognition | **Closed:** the recognition rewrites the automaton of the program, and the session keeps it between the recognitions. |
+| The input lines were tokenized by hand | **Closed:** the line is read with the lexer of the language. |
+| The symbols of the program were computed on every command | **Closed:** the symbols are computed when the program is loaded. |

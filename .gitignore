@@ -6,6 +6,9 @@
 # Rust build artifacts.
 /target/
 
+# The artifacts of the release workflow.
+/dist/
+
 # Local artifacts of the development harness.
 /quiver-rs-session
 

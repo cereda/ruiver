@@ -53,6 +53,11 @@ Options:
 The command prints `true` on the standard output when the input is recognized and
 `false` otherwise.
 
+The verdict is painted when the process has a console: `true` is printed in green and
+`false` in red. The failure of a run is printed in bold red on the standard error
+stream. The output of a command that is piped is never painted, so a transcript of a
+run is a transcript of the run, byte for byte.
+
 Every argument that is not an option is one symbol of the input. The symbols of the
 command line override the input the program declares in its header, and the run fails
 when neither gives one:

@@ -178,12 +178,50 @@ impl Palette {
         }
         format!("\u{1b}[36m{}\u{1b}[0m", prompt)
     }
+
+    /// Paints a line the way the commands that print their own output paint it.
+    ///
+    /// The commands of the tool write their lines through the library of the
+    /// command line, and that library rewrites the escape sequences it writes:
+    /// the attributes of a style are written in its own order, and the end of a
+    /// style names the defaults it turns off. The session writes its lines
+    /// through the line editor, which keeps the sequences as they are.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::colour::{LineKind, Palette, ReportLine};
+    ///
+    /// let palette = Palette::new(true);
+    /// let line = ReportLine::with_kind("true", LineKind::Recognized);
+    /// assert_eq!(palette.paint_command(&line), "\u{1b}[32mtrue\u{1b}[39m");
+    /// ```
+    pub fn paint_command(&self, line: &ReportLine) -> String {
+        if !self.enabled {
+            return line.text.clone();
+        }
+        let (style, reset) = match line.kind {
+            LineKind::Plain => ("", ""),
+            LineKind::Banner => ("\u{1b}[2m", "\u{1b}[22m"),
+            LineKind::Recognized => ("\u{1b}[32m", "\u{1b}[39m"),
+            LineKind::Rejected => ("\u{1b}[31m", "\u{1b}[39m"),
+            LineKind::Failure => ("\u{1b}[31;1m", "\u{1b}[39;22m"),
+        };
+        if style.is_empty() {
+            line.text.clone()
+        } else {
+            format!("{}{}{}", style, line.text, reset)
+        }
+    }
 }
 
 /// Whether the standard output of the process paints its colours.
 ///
-/// The output paints when it goes to a terminal, when the terminal is not a `dumb`
-/// one, and when the environment variable `NO_COLOR` is absent or empty.
+/// The output paints when the process has a console, that is, when the standard
+/// input and the standard output are both terminals, and when the terminal is
+/// not a `dumb` one. The environment variable `NO_COLOR` turns the colours off
+/// when the user does not ask for them: the convention says that the variable
+/// forbids the colours when it is present and not empty, whatever its value.
 ///
 /// # Examples
 ///
@@ -193,7 +231,8 @@ impl Palette {
 /// let paints = standard_output_paints();
 /// ```
 pub fn standard_output_paints() -> bool {
-    std::io::stdout().is_terminal()
+    std::io::stdin().is_terminal()
+        && std::io::stdout().is_terminal()
         && std::env::var("TERM").ok() != Some("dumb".to_string())
         && std::env::var("NO_COLOR").ok().is_none_or(|v| v.is_empty())
 }

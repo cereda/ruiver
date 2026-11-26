@@ -172,6 +172,22 @@ the reference implementation, line for line.
 The reference implementation paints the verdict of a run with the palette of the tool
 when the standard output is a terminal. This implementation always prints it plain.
 
+**Closed.** The verdict of a run is painted with the palette of the tool when the
+process has a console, and the failure of a run is painted in bold red. The commands
+that print their own output write their lines through the library of the command line,
+and that library rewrites the escape sequences it writes: the attributes of a style are
+written in its own order, and the end of a style names the defaults it turns off.
+
+```text
+# The reference implementation:
+^[[32mtrue^[[39m
+# This implementation:
+^[[32mtrue^[[39m
+```
+
+The session writes its lines through the line editor, and it keeps the sequences of the
+palette as they are, the way the reference implementation does.
+
 ### The empty argument is not the empty input
 
 The reference implementation reads the empty argument as the empty input, and refuses to
@@ -448,3 +464,4 @@ The differences above are closed by the following changes, one per difference:
 | The failures of the mapping carry a position | **Closed:** the failure is reported at the origin, like the reference implementation reports it. |
 | The absence of an input carries a position | **Closed:** the absence of an input is a failure of its own, and it carries no position. |
 | The empty argument is not the empty input | **Closed:** the empty argument alone is the empty input, and it cannot be combined with the other symbols. |
+| The verdict of `run` is never painted | **Closed:** the verdict of a run is painted with the palette of the tool, and the failure of a run is painted in bold red. |

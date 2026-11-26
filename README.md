@@ -182,6 +182,7 @@ quiver-rs/
     ├── programs/       the test programs of the suite
     ├── common/         the helpers shared by the integration tests
     ├── cli.rs          the tests of the command line
+    ├── colour.rs       the tests of the colours of the output
     ├── completion.rs   the tests of the completion of the session
     ├── fuel.rs         the tests of the failures of the budget of a run
     ├── golden.rs       the tests of the transcripts of the session

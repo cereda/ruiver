@@ -766,8 +766,11 @@ pub fn run_quiver(
     source_path: Option<&str>,
     nondet: bool,
 ) -> Result<bool, RuntimeError> {
+    // The failure of the loader keeps the position of the place that failed:
+    // the reference implementation reports the failure of the source as it
+    // is, and the position is part of the failure.
     let mut body = load_body(source, base_dir, source_path)
-        .map_err(|e| RuntimeError::quiver(0, 0, e.message))?;
+        .map_err(|e| RuntimeError::quiver(e.line, e.column, e.message))?;
     let symbols: Vec<String> = match input {
         Some(s) => s.to_vec(),
         None => match body.fsm.as_ref().and_then(|f| match f {
@@ -776,11 +779,9 @@ pub fn run_quiver(
         }) {
             Some(s) => s,
             None => {
-                return Err(RuntimeError::quiver(
-                    0,
-                    0,
-                    "the program declares no input; give one on the command line",
-                ));
+                // (the absence of an input is a failure of the run, and not a
+                //  failure of the source: it carries no position)
+                return Err(RuntimeError::NoInput);
             }
         },
     };

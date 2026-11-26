@@ -185,6 +185,7 @@ quiver-rs/
     ├── completion.rs   the tests of the completion of the session
     ├── golden.rs       the tests of the transcripts of the session
     ├── highlighting.rs  the tests of the highlighting of the session
+    ├── positions.rs    the tests of the positions the failures carry
     ├── restricted.rs   the tests of the terms whose meaning the language reserves
     ├── terminal.rs     the tests of the terminal layer and of the history
     └── examples.rs     the tests of the example programs

@@ -162,6 +162,11 @@ active strategy and the top-level rules it does not consult. This implementation
 the path, the number of the top-level rules, the number of the strategies and the active
 strategy alone.
 
+**Closed.** The report of the inspection is the one of the reference implementation:
+the facts of the header, the strategies one by one, the strategy the run consults and
+the rules of that strategy. The report is the same for every program of the suite of
+the reference implementation, line for line.
+
 ### The verdict of `run` is never painted
 
 The reference implementation paints the verdict of a run with the palette of the tool
@@ -196,6 +201,33 @@ error: line 4:col 12: Unknown FSM key 'xyzzy'
 # This implementation:
 error: line 0:col 0: Unknown FSM key 'xyzzy'
 ```
+
+**Closed.** The failure of the loader keeps its line and its column on the way from the
+loader to the command line, and the failure of the source is reported at the place that
+failed:
+
+```text
+error: line 4:col 12: Unknown FSM key 'xyzzy'
+```
+
+The positions follow the convention of the reference implementation: the structural
+tokens are shared values there, and they carry no position of their own, so a failure
+that points at one of them is reported at the origin.
+
+### The absence of an input carries a position
+
+The absence of an input is a failure of the run, and not a failure of the source: it
+carries no position, and the reference implementation reports it as it is.
+
+```text
+# The reference implementation:
+error: the program declares no input; give one on the command line
+# This implementation:
+error: line 0:col 0: the program declares no input; give one on the command line
+```
+
+**Closed.** The absence of an input is a failure of its own, `RuntimeError::NoInput`,
+and it is reported without a position.
 
 ### The failures of a rule are swallowed
 
@@ -252,6 +284,10 @@ error: line 8:col 3: Invalid FSM mapping: expected (state, symbol) -> (state, va
 The position is more precise than the one of the reference implementation, and the
 text of the failure is the same. The position is the one of the arrow that is
 malformed, and the loader knows it.
+
+**Closed.** The failure of the mapping is reported at the origin, like the reference
+implementation reports it. The reason is the convention of the positions: the closing
+brace of the mapping is a structural token, and it carries no position of its own.
 
 ### The exhaustion of the epsilon closure is not told apart
 
@@ -379,7 +415,7 @@ The differences above are closed by the following changes, one per difference:
 | Difference | Change |
 |---|---|
 | The restricted terms are not checked | **Closed:** the `check_program` of the parser checks the reserved word `epsilon` and the generator `fresh-state()`. |
-| The failures of the loader lose their position | The failures keep their line and column on the way from the loader to the command line. |
+| The failures of the loader lose their position | **Closed:** the failures keep their line and column on the way from the loader to the command line. |
 | The failures of a rule are swallowed | **Closed:** the matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
 | The cycle is reported from another state | **Closed:** the states are explored in the order they are discovered. |
 | The closure is not told apart from the fuel | The closure reports its own failure, with the number of the internal steps it took. |
@@ -389,3 +425,6 @@ The differences above are closed by the following changes, one per difference:
 | The input lines were tokenized by hand | **Closed:** the line is read with the lexer of the language. |
 | The symbols of the program were computed on every command | **Closed:** the symbols are computed when the program is loaded. |
 | The usage errors exit with the status two | **Closed:** a malformed command line ends the process with the status one. |
+| The report of `inspect` is a reduced one | **Closed:** the report is the one of the reference implementation, line for line. |
+| The failures of the mapping carry a position | **Closed:** the failure is reported at the origin, like the reference implementation reports it. |
+| The absence of an input carries a position | **Closed:** the absence of an input is a failure of its own, and it carries no position. |

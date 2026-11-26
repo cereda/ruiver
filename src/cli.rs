@@ -171,14 +171,13 @@ pub fn run() {
                 .parent()
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_else(|| ".".to_string());
-            let input_opt = if symbols.is_empty() {
-                None
-            } else {
-                Some(symbols)
+            let input_opt = match input_of(&symbols) {
+                Ok(input) => input,
+                Err(message) => usage_failure("run", &message),
             };
             match run_quiver(
                 &source,
-                input_opt.as_deref(),
+                input_opt,
                 trace,
                 max_steps,
                 &base_dir,
@@ -233,6 +232,43 @@ pub fn run() {
             };
             crate::repl::run_repl_with_options(options, load.as_deref());
         }
+    }
+}
+
+/// The symbols of the input, as the command line gives them.
+///
+/// Every argument that is not an option is one symbol of the input, and the
+/// name of the symbol is the text of the argument. The empty argument is the
+/// exception: it denotes the empty input, and it cannot be combined with the
+/// other symbols.
+///
+/// The result is `None` when the command line gives no symbol at all: the
+/// program declares the input in that case. The result is an empty slice when
+/// the command line gives the empty argument alone: the input is the empty
+/// word in that case.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::cli::input_of;
+///
+/// assert_eq!(input_of(&[]), Ok(None));
+/// assert_eq!(input_of(&["a".to_string(), "b".to_string()]).unwrap().unwrap().len(), 2);
+/// assert_eq!(input_of(&["".to_string()]).unwrap().unwrap().len(), 0);
+/// assert!(input_of(&["".to_string(), "a".to_string()]).is_err());
+/// ```
+pub fn input_of(symbols: &[String]) -> Result<Option<&[String]>, String> {
+    if symbols.is_empty() {
+        return Ok(None);
+    }
+    let empty = symbols.iter().filter(|symbol| symbol.is_empty()).count();
+    match (empty, symbols.len()) {
+        (0, _) => Ok(Some(symbols)),
+        (1, 1) => Ok(Some(&[])),
+        _ => Err(
+            "the empty argument denotes the empty input and cannot be combined with other symbols"
+                .to_string(),
+        ),
     }
 }
 

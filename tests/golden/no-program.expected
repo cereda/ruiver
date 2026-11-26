@@ -1,0 +1,6 @@
+Quiver REPL: a term rewriting language for adaptive automata
+Type :help for commands, :quit to exit.
+
+quiver> no automaton/strategy loaded; use :load <file.quiver> first
+quiver> (no rules loaded)
+quiver> 

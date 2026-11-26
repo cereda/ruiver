@@ -1,0 +1,4 @@
+Quiver REPL: a term rewriting language for adaptive automata
+Type :help for commands, :quit to exit.
+
+quiver> goodbye

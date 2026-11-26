@@ -1,0 +1,25 @@
+Quiver REPL: a term rewriting language for adaptive automata
+Type :help for commands, :quit to exit.
+
+Loaded tests/programs/abn.quiver: 5 rule(s), 0 strategy(ies)
+  FSM: start=q0, accepting=q2
+  mapping: 3 transition(s)
+  input: (none declared; give one on the command line)
+quiver> Commands:
+  :load <file.quiver>    load a Quiver source file (rules + FSM header)
+  :rules                 list the currently loaded rules
+  :strategy <kind>       set rewriting strategy (first / all / repeat [max N])
+  :trace on|off          enable/disable step tracing
+  :nondet on|off         enable/disable non-deterministic recognition
+  :step <input>          recognize input and print trace to stderr
+  :recognize [<input>]   recognize input (print true/false)
+  :debug <input>         enter interactive step-by-step debug mode for input
+  :reset                 clear all rules and the automaton
+  :quit / :exit          exit the REPL
+  :help                  show this help
+
+Any other line (outside debug mode) is treated as input to recognize
+against the loaded automaton. An input is a list of symbols: a bare
+token is one symbol, a quoted string is one symbol, and commas separate
+them.
+quiver> 

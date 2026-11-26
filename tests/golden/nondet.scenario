@@ -1,0 +1,6 @@
+program: nondet
+---
+:nondet on
+a, b
+:nondet off
+a, b

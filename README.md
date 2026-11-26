@@ -178,10 +178,12 @@ quiver-rs/
 ├── src/                the library and the command-line tool
 └── tests/
     ├── examples/       the example programs of the documentation
+    ├── golden/         the scenarios of the interactive session and their transcripts
     ├── programs/       the test programs of the suite
     ├── common/         the helpers shared by the integration tests
     ├── cli.rs          the tests of the command line
     ├── completion.rs   the tests of the completion of the session
+    ├── golden.rs       the tests of the transcripts of the session
     ├── highlighting.rs  the tests of the highlighting of the session
     ├── terminal.rs     the tests of the terminal layer and of the history
     └── examples.rs     the tests of the example programs
@@ -197,6 +199,15 @@ The suite runs the example programs and the test programs of the reference imple
 against this interpreter, and checks the reports and the verdicts they produce. The
 examples of the documentation are run as tests as well, so that the code of the
 documentation never lies about the code.
+
+The suite also holds the transcripts of sixteen scenarios of the interactive session.
+They are the transcripts of the reference implementation, byte for byte, and the test
+that regenerates them needs the reference implementation, which lives outside this
+repository:
+
+```bash
+cargo test --test golden -- --ignored
+```
 
 ## Documentation
 

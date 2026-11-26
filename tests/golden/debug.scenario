@@ -1,0 +1,9 @@
+program: abn
+---
+:debug a, a, b, b
+:inspect
+:step
+:inspect
+:step
+:inspect
+:continue

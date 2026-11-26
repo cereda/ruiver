@@ -1,0 +1,5 @@
+program: abn
+---
+:debug a, a
+:quit
+:help

@@ -1,0 +1,17 @@
+trace step state=q0 symbol=a transition=(q0,a)->(q0,0)
+trace   remove transition (q0,a)->*
+trace   insert transition (q0,a)->(q0,1)
+trace   insert transition (q0,b)->(q1,1)
+trace   rule fired: (q0,a) -> ($x,$n)
+trace step state=q0 symbol=a transition=(q0,a)->(q0,1)
+trace   remove transition (q0,a)->*
+trace   insert transition (q0,a)->(q0,2)
+trace   insert transition (q0,b)->(q1,2)
+trace   rule fired: (q0,a) -> ($x,$n)
+trace step state=q0 symbol=b transition=(q0,b)->(q1,2)
+trace   insert transition (q0,b)->(q1,1)
+trace   insert transition (q1,b)->(q1,1)
+trace   rule fired: (q0,b) -> ($x,$n)
+trace step state=q1 symbol=b transition=(q1,b)->(q1,1)
+trace   insert transition (q1,b)->(q2,0)
+trace   rule fired: (q1,b) -> ($x,1)

@@ -210,3 +210,8 @@ Everything else is the Rust standard library.
   they take no terminal and no global state, and they are the parts the tests cover.
 - The parts that touch the outside world (the file system, the terminal, the standard
   streams) live in `program`, `repl`, `terminal`, `history` and `cli`.
+- The suite of the tests is in `tests`, and it holds the programs of the reference
+  implementation, the scenarios of the interactive session and the transcripts of the
+  reference implementation for them. The transcripts are the data of the suite, and
+  the test that regenerates them is ignored by default: it needs the reference
+  implementation, which lives outside this repository.

@@ -1,0 +1,6 @@
+program: abn
+---
+:trace on
+a, a, b, b
+:trace off
+a, a, b, b

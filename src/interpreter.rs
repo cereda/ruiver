@@ -1304,7 +1304,11 @@ pub fn apply_sweep(
         }
         for (set_var, fresh_var) in &variables {
             if let Some(value) = firing_env.get(fresh_var) {
-                collected.get_mut(set_var).unwrap().push(value.clone());
+                // (the map holds every variable of the sweep: it was filled
+                //  with them before the sweep began)
+                if let Some(items) = collected.get_mut(set_var) {
+                    items.push(value.clone());
+                }
             }
         }
         let mut firing_scope = env.clone();

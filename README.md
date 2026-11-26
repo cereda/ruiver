@@ -40,6 +40,10 @@ argument that is not an option is one symbol of the input; the symbols of the co
 override the input the program declares in its header, and the program fails when neither
 gives one.
 
+On a terminal, the verdict is painted: `true` in green and `false` in red. The output
+that is piped is never painted, so a transcript of a run is a transcript of the run, byte
+for byte.
+
 | Option | Effect |
 |---|---|
 | `-i`, `--input FILE` | The Quiver source file to run (required). |

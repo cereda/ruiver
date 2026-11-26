@@ -123,20 +123,31 @@ impl Parser {
         self.tokens.get(self.pos)
     }
 
+    /// The line of the next token, as the reference implementation reports it.
+    ///
+    /// The structural tokens are shared values in the reference implementation,
+    /// and they carry no position of their own: a failure that points at one
+    /// of them is reported at the origin.
     fn peek_line(&self) -> usize {
-        self.peek().map(|t| t.line()).unwrap_or(self.current_line)
+        match self.peek() {
+            Some(t) => t.reported_position().0,
+            None => self.current_line,
+        }
     }
 
+    /// The column of the next token, as the reference implementation reports it.
     fn peek_column(&self) -> usize {
-        self.peek()
-            .map(|t| t.column())
-            .unwrap_or(self.current_column)
+        match self.peek() {
+            Some(t) => t.reported_position().1,
+            None => self.current_column,
+        }
     }
 
     fn advance(&mut self) -> Token {
         let t = self.tokens[self.pos].clone();
-        self.current_line = t.line();
-        self.current_column = t.column();
+        let (line, column) = t.reported_position();
+        self.current_line = line;
+        self.current_column = column;
         self.pos += 1;
         if self.pos > self.tokens.len() {
             self.pos = self.tokens.len();
@@ -155,9 +166,10 @@ impl Parser {
         if t.class_matches(probe) {
             Ok(self.advance())
         } else {
+            let (line, column) = t.reported_position();
             Err(QuiverError::syntax(
-                t.line(),
-                t.column(),
+                line,
+                column,
                 format!(
                     "Expected {} but found {:?} at position {}",
                     probe.class_name(),
@@ -709,11 +721,14 @@ impl Parser {
                 let name = self.advance().unwrap_ident();
                 self.parse_ident(name)
             }
-            _ => Err(QuiverError::syntax(
-                t.line(),
-                t.column(),
-                format!("Unexpected token {:?}", t),
-            )),
+            _ => {
+                let (line, column) = t.reported_position();
+                Err(QuiverError::syntax(
+                    line,
+                    column,
+                    format!("Unexpected token {:?}", t),
+                ))
+            }
         }
     }
 }

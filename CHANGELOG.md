@@ -77,6 +77,11 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   may not appear, and the generator `fresh-state()` is refused in a pattern. A state may
   be named after the reserved word, and the loader reads it as the name of the state it
   names.
+- The **positions of the failures**: a failure of the source is reported at the place
+  that failed, and the positions follow the convention of the reference implementation:
+  the structural tokens carry no position of their own, so a failure that points at one
+  of them is reported at the origin. The absence of an input is a failure of the run,
+  and it carries no position at all.
 - The **transcripts of the interactive session**: sixteen scenarios of a session are
   checked against the transcripts of the reference implementation, byte for byte. The
   transcripts are data of the test suite, and the test that regenerates them needs the

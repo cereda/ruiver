@@ -38,7 +38,7 @@ const HYPHENATED_KEYWORDS: &[&str] = &[
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::lexer::RESERVED_WORDS;
+/// use ruiver::lexer::RESERVED_WORDS;
 ///
 /// assert!(RESERVED_WORDS.contains(&"fn"));
 /// assert!(RESERVED_WORDS.contains(&"transitions-from"));
@@ -209,7 +209,7 @@ tokens! {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::lexer::{lex, Token};
+/// use ruiver::lexer::{lex, Token};
 ///
 /// let tokens = lex("(q0, a)").unwrap();
 /// assert_eq!(tokens.first(), Some(&Token::Lparen { line: 1, column: 1 }));
@@ -224,7 +224,7 @@ impl Token {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::lexer::{lex, Token};
+    /// use ruiver::lexer::{lex, Token};
     ///
     /// let tokens = lex("\n  (") .unwrap();
     /// assert_eq!(tokens[0].line(), 2);
@@ -280,7 +280,7 @@ impl Token {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::lexer::lex;
+    /// use ruiver::lexer::lex;
     ///
     /// let tokens = lex("  (") .unwrap();
     /// assert_eq!(tokens[0].column(), 3);
@@ -342,7 +342,7 @@ impl Token {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::lexer::lex;
+    /// use ruiver::lexer::lex;
     ///
     /// let tokens = lex("+").unwrap();
     /// assert_eq!(tokens[0].reported_position(), (0, 0));
@@ -399,7 +399,7 @@ impl Token {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::lexer::lex;
+    /// use ruiver::lexer::lex;
     ///
     /// let tokens = lex("a") .unwrap();
     /// assert_eq!(tokens[0].class_name(), "Ident");

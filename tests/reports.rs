@@ -10,10 +10,10 @@
 mod common;
 
 use common::{example, program};
-use quiver_rs::program::{inspect_report, load_program, load_report, rules_report, symbols_of};
+use ruiver::program::{inspect_report, load_program, load_report, rules_report, symbols_of};
 
 /// The lines of a report, as a single string.
-fn text_of(lines: &[quiver_rs::colour::ReportLine]) -> String {
+fn text_of(lines: &[ruiver::colour::ReportLine]) -> String {
     lines
         .iter()
         .map(|line| line.text.as_str())
@@ -22,7 +22,7 @@ fn text_of(lines: &[quiver_rs::colour::ReportLine]) -> String {
 }
 
 /// Loads a program of the test suite and fails the test when it cannot.
-fn loaded(name: &str) -> quiver_rs::program::ProgramSummary {
+fn loaded(name: &str) -> ruiver::program::ProgramSummary {
     let path = program(name);
     load_program(&path.to_string_lossy())
         .unwrap_or_else(|e| panic!("{name} could not be loaded: {}", e.detail))

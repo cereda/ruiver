@@ -1,6 +1,7 @@
-# quiver-rs
+# Ruiver
 
-A Rust rewrite of **Quiver**, a term-rewriting language for adaptive automata.
+**Ruiver** is the Rust port of [Quiver](https://github.com/cereda/quiver), the
+term-rewriting language for adaptive automata, by the same author.
 
 Quiver describes an automaton whose transitions rewrite themselves while the automaton
 runs. A program declares the automaton in a header and the rewriting rules of its
@@ -8,8 +9,27 @@ transitions in a set of rules; the interpreter matches the rules against the tra
 being taken, applies the clauses that fire, and lets the automaton adapt to the input it
 reads.
 
-This repository is a Rust-only project. The Kotlin/JVM implementation it mirrors lives
-beside it, outside the repository, and is never committed here.
+The name is a small joke, and the joke is the point: **Ruiver** is *quiver* with the
+letter of the language of the port in front of it — the Rust quiver. It is short, it
+rolls off the tongue, and it leaves the name of the language itself to Quiver: the
+programs are still `.quiver` files, the prompt of the session still says `quiver> `,
+and the reference implementation keeps the name it was born with.
+
+## The original Quiver
+
+The original Quiver is the Kotlin/JVM implementation of the same language, and it lives
+at <https://github.com/cereda/quiver>. This port mirrors its `3.0.1` release: the lexer,
+the parser, the interpreter, the command line and the interactive session behave the
+same way, and the outputs of the two implementations agree on every program of the suite
+of the reference implementation.
+
+The documentation of the original Quiver is the reference of the language:
+
+- [The language reference](https://github.com/cereda/quiver/blob/main/docs/language-reference.md)
+- [The examples](https://github.com/cereda/quiver/blob/main/docs/examples.md)
+
+This repository is a Rust-only project: the Kotlin/JVM implementation it mirrors lives in
+its own repository, and is never committed here.
 
 ## Requirements
 
@@ -21,7 +41,7 @@ beside it, outside the repository, and is never committed here.
 cargo build --release
 ```
 
-The command produces a self-contained binary at `target/release/quiver-rs`. It needs no
+The command produces a self-contained binary at `target/release/ruiver`. It needs no
 runtime: there is no virtual machine and no garbage collector between a program and its
 execution.
 
@@ -32,7 +52,7 @@ The tool has three subcommands.
 ### `run`: run a program over an input
 
 ```bash
-quiver-rs run -i program.quiver a a b b
+ruiver run -i program.quiver a a b b
 ```
 
 The command prints `true` when the input is recognized and `false` otherwise. Every
@@ -54,13 +74,13 @@ for byte.
 `--` ends the option parsing, so a symbol that starts with a hyphen is read as a symbol:
 
 ```bash
-quiver-rs run -i program.quiver -- -not-a-symbol
+ruiver run -i program.quiver -- -not-a-symbol
 ```
 
 ### `inspect`: summarize a program
 
 ```bash
-quiver-rs inspect -i program.quiver
+ruiver inspect -i program.quiver
 ```
 
 The command runs nothing. It reports the facts of the header of the automaton, the
@@ -70,7 +90,7 @@ strategy.
 ### `repl`: start the interactive session
 
 ```bash
-quiver-rs repl --load program.quiver
+ruiver repl --load program.quiver
 ```
 
 The session reads the commands it recognizes, one per line:
@@ -118,7 +138,7 @@ The session has a few options of its own:
 The tool writes the completion of its own command line for the shells it knows:
 
 ```bash
-quiver-rs --generate-completion zsh > ~/.zfunc/_quiver-rs
+ruiver --generate-completion zsh > ~/.zfunc/_ruiver
 ```
 
 The shells are `bash`, `elvish`, `fish`, `powershell` and `zsh`.
@@ -128,8 +148,17 @@ The shells are `bash`, `elvish`, `fish`, `powershell` and `zsh`.
 The crate exposes the whole pipeline, so a program can be parsed, inspected and run
 without the command line.
 
+The crate is not published on crates.io: it lives in the repository of the project,
+<https://github.com/cereda/ruiver>, and a program that depends on it names the git
+repository as its source.
+
+```toml
+[dependencies]
+ruiver = { git = "https://github.com/cereda/ruiver.git" }
+```
+
 ```rust
-use quiver_rs::program::{load_body, run_quiver};
+use ruiver::program::{load_body, run_quiver};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let source = std::fs::read_to_string("program.quiver")?;
@@ -169,11 +198,13 @@ The modules of the library are:
 ## Repository layout
 
 ```text
-quiver-rs/
+ruiver/
 ├── Cargo.toml          the manifest of the crate
 ├── CHANGELOG.md        the changes of every release
 ├── BENCHMARK.md        the measurements against the Kotlin/JVM implementation
 ├── LICENSE             the GNU General Public License, version 3
+├── .github/            the workflows of the repository
+│   └── workflows/      the gates of every push and the build of every release
 ├── docs/               the documentation of the project
 │   ├── architecture.md how the library is put together
 │   ├── cli.md          the reference of the command line
@@ -188,13 +219,17 @@ quiver-rs/
     ├── cli.rs          the tests of the command line
     ├── colour.rs       the tests of the colours of the output
     ├── completion.rs   the tests of the completion of the session
+    ├── debug.rs        the tests of the debug mode of the session
+    ├── examples.rs     the tests of the example programs
     ├── fuel.rs         the tests of the failures of the budget of a run
     ├── golden.rs       the tests of the transcripts of the session
-    ├── highlighting.rs  the tests of the highlighting of the session
+    ├── highlighting.rs the tests of the highlighting of the session
     ├── positions.rs    the tests of the positions the failures carry
+    ├── repl.rs         the tests of the commands of the session
+    ├── reports.rs      the tests of the reports of the program
     ├── restricted.rs   the tests of the terms whose meaning the language reserves
-    ├── terminal.rs     the tests of the terminal layer and of the history
-    └── examples.rs     the tests of the example programs
+    ├── session.rs      the tests of the state of the session
+    └── terminal.rs     the tests of the terminal layer and of the history
 ```
 
 ## Testing
@@ -210,8 +245,7 @@ documentation never lies about the code.
 
 The suite also holds the transcripts of sixteen scenarios of the interactive session.
 They are the transcripts of the reference implementation, byte for byte, and the test
-that regenerates them needs the reference implementation, which lives outside this
-repository:
+that regenerates them needs that implementation, which lives outside this repository:
 
 ```bash
 cargo test --test golden -- --ignored

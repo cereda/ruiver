@@ -1,6 +1,6 @@
 # The architecture of the library
 
-This document describes how `quiver-rs` is put together: which module owns which part of
+This document describes how `ruiver` is put together: which module owns which part of
 the pipeline, how the parts talk to each other, and where each module of the Kotlin
 reference implementation was ported to.
 

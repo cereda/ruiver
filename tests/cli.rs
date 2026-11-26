@@ -13,7 +13,7 @@ use common::example;
 
 /// The binary under test.
 fn quiver() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_quiver-rs"))
+    Command::new(env!("CARGO_BIN_EXE_ruiver"))
 }
 
 /// Runs the tool with the given arguments.
@@ -125,7 +125,7 @@ fn the_version_option_reports_the_version() {
     assert!(output.status.success(), "the version must be reported");
     assert_eq!(
         stdout_of(&output).trim(),
-        format!("quiver-rs {}", env!("CARGO_PKG_VERSION"))
+        format!("ruiver {}", env!("CARGO_PKG_VERSION"))
     );
 }
 
@@ -435,18 +435,18 @@ fn the_empty_argument_cannot_be_combined_with_the_other_symbols() {
 
 #[test]
 fn the_symbols_of_the_command_line_are_read_the_way_the_reference_reads_them() {
-    assert_eq!(quiver_rs::cli::input_of(&[]), Ok(None));
+    assert_eq!(ruiver::cli::input_of(&[]), Ok(None));
     let symbols = vec!["a".to_string(), "b".to_string()];
     assert_eq!(
-        quiver_rs::cli::input_of(&symbols).unwrap().unwrap(),
+        ruiver::cli::input_of(&symbols).unwrap().unwrap(),
         symbols.as_slice()
     );
     assert_eq!(
-        quiver_rs::cli::input_of(&["".to_string()])
+        ruiver::cli::input_of(&["".to_string()])
             .unwrap()
             .unwrap()
             .len(),
         0
     );
-    assert!(quiver_rs::cli::input_of(&["".to_string(), "a".to_string()]).is_err());
+    assert!(ruiver::cli::input_of(&["".to_string(), "a".to_string()]).is_err());
 }

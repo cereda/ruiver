@@ -32,7 +32,7 @@ rewrite the transitions of the automaton as the run goes: every transition that 
 has its value incremented by one.
 
 ```console
-$ quiver-rs run -i program.quiver a a b b
+$ ruiver run -i program.quiver a a b b
 true
 ```
 

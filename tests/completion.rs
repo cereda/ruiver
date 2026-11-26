@@ -7,10 +7,10 @@
 //! are the ones of the reference implementation, whose policy was read from its
 //! own source.
 
-use quiver_rs::completion::{CompletionLane, completion_at, head_at, word_at};
+use ruiver::completion::{CompletionLane, completion_at, head_at, word_at};
 
 /// The values of the candidates of a completion.
-fn values_of(candidates: &[quiver_rs::completion::CompletionCandidate]) -> Vec<String> {
+fn values_of(candidates: &[ruiver::completion::CompletionCandidate]) -> Vec<String> {
     candidates
         .iter()
         .map(|candidate| candidate.value.clone())

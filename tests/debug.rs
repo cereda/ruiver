@@ -9,10 +9,10 @@
 mod common;
 
 use common::program;
-use quiver_rs::session::QuiverSession;
+use ruiver::session::QuiverSession;
 
 /// The lines of a report, as a single string.
-fn text_of(lines: &[quiver_rs::colour::ReportLine]) -> String {
+fn text_of(lines: &[ruiver::colour::ReportLine]) -> String {
     lines
         .iter()
         .map(|line| line.text.as_str())
@@ -128,8 +128,8 @@ fn the_debug_mode_may_be_left_before_it_finishes() {
 #[test]
 fn the_recognizer_walks_the_input_one_symbol_at_a_time() {
     use num_bigint::BigInt;
-    use quiver_rs::interpreter::Recognizer;
-    use quiver_rs::model::{Automaton, Value};
+    use ruiver::interpreter::Recognizer;
+    use ruiver::model::{Automaton, Value};
 
     let mut automaton = Automaton::new("q0");
     automaton.add_transition_symbol("q0", "a", "q1", Value::IntVal { n: BigInt::from(0) });
@@ -147,8 +147,8 @@ fn the_recognizer_walks_the_input_one_symbol_at_a_time() {
 
 #[test]
 fn the_recognizer_finishes_when_a_symbol_has_no_transition() {
-    use quiver_rs::interpreter::Recognizer;
-    use quiver_rs::model::Automaton;
+    use ruiver::interpreter::Recognizer;
+    use ruiver::model::Automaton;
 
     let mut recognizer = Recognizer::new(Automaton::new("q0"), None, false, 100, None);
     recognizer.input = vec!["a".to_string()];

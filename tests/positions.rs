@@ -12,8 +12,8 @@
 mod common;
 
 use common::{program, source_of, symbols};
-use quiver_rs::error::RuntimeError;
-use quiver_rs::parser::parse_source;
+use ruiver::error::RuntimeError;
+use ruiver::parser::parse_source;
 
 /// The header of a program that accepts the symbol `a`.
 const HEADER: &str = "\
@@ -27,7 +27,7 @@ const HEADER: &str = "\
 ";
 
 /// Parses a program and returns the failure of the parse.
-fn failure_of(source: &str) -> quiver_rs::error::QuiverError {
+fn failure_of(source: &str) -> ruiver::error::QuiverError {
     parse_source(source).expect_err("the program must be refused")
 }
 
@@ -75,11 +75,11 @@ fn a_failure_that_points_at_a_structural_token_is_reported_at_the_origin() {
 fn a_run_keeps_the_position_of_the_failure_of_the_source() {
     let path = program("error-bad-key");
     let (source, base) = source_of(&path);
-    let error = quiver_rs::program::run_quiver(
+    let error = ruiver::program::run_quiver(
         &source,
         None,
         false,
-        quiver_rs::model::DEFAULT_MAX_STEPS,
+        ruiver::model::DEFAULT_MAX_STEPS,
         &base,
         Some(&path.to_string_lossy()),
         false,
@@ -103,11 +103,11 @@ fn a_run_keeps_the_position_of_the_failure_of_the_source() {
 fn the_absence_of_an_input_carries_no_position() {
     let path = program("error-bad-arithmetic");
     let (source, base) = source_of(&path);
-    let error = quiver_rs::program::run_quiver(
+    let error = ruiver::program::run_quiver(
         &source,
         None,
         false,
-        quiver_rs::model::DEFAULT_MAX_STEPS,
+        ruiver::model::DEFAULT_MAX_STEPS,
         &base,
         Some(&path.to_string_lossy()),
         false,
@@ -130,11 +130,11 @@ fn a_run_over_an_input_recognizes_the_program() {
     let path = program("simple");
     let (source, base) = source_of(&path);
     let input = symbols("a b");
-    let verdict = quiver_rs::program::run_quiver(
+    let verdict = ruiver::program::run_quiver(
         &source,
         Some(&input),
         false,
-        quiver_rs::model::DEFAULT_MAX_STEPS,
+        ruiver::model::DEFAULT_MAX_STEPS,
         &base,
         Some(&path.to_string_lossy()),
         false,

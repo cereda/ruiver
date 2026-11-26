@@ -60,7 +60,7 @@ struct Entry {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::history::QuiverHistory;
+/// use ruiver::history::QuiverHistory;
 ///
 /// let mut history = QuiverHistory::new(10);
 /// history.save_line(":rules");
@@ -89,7 +89,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     ///
     /// let history = QuiverHistory::new(10);
     /// assert_eq!(history.len(), 0);
@@ -114,7 +114,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```no_run
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     /// use std::path::PathBuf;
     ///
     /// let history = QuiverHistory::with_file(10, PathBuf::from("/tmp/quiver-history"));
@@ -136,7 +136,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     /// use std::path::{Path, PathBuf};
     ///
     /// let history = QuiverHistory::with_file(10, PathBuf::from("/tmp/quiver-history"))
@@ -152,7 +152,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     ///
     /// let mut history = QuiverHistory::new(10);
     /// history.save_line(":rules");
@@ -170,7 +170,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     ///
     /// let mut history = QuiverHistory::new(10);
     /// assert_eq!(history.len(), 0);
@@ -186,7 +186,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     ///
     /// assert!(QuiverHistory::new(10).is_empty());
     /// ```
@@ -203,7 +203,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     ///
     /// let mut history = QuiverHistory::new(10);
     /// assert!(history.save_line(":rules"));
@@ -225,7 +225,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```no_run
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     /// use std::path::PathBuf;
     ///
     /// let mut history = QuiverHistory::with_file(10, PathBuf::from("/tmp/quiver-history"))
@@ -246,7 +246,7 @@ impl QuiverHistory {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::history::QuiverHistory;
+    /// use ruiver::history::QuiverHistory;
     ///
     /// let mut history = QuiverHistory::new(10);
     /// assert!(history.accepts(":rules"));
@@ -350,7 +350,7 @@ impl QuiverHistory {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::history::parse_entry;
+/// use ruiver::history::parse_entry;
 ///
 /// let (timestamp, line) = parse_entry("1700000000000::rules");
 /// assert_eq!(timestamp, 1_700_000_000_000);

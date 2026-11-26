@@ -9,10 +9,10 @@
 
 use std::path::PathBuf;
 
-use quiver_rs::completion::CompletionLane;
-use quiver_rs::history::{HISTORY_FILE_SIZE, HISTORY_SIZE, QuiverHistory, parse_entry};
-use quiver_rs::terminal::{QuiverCompleter, QuiverHighlighter, QuiverPrompt, history_file_path};
 use reedline::{Completer, Highlighter, Prompt};
+use ruiver::completion::CompletionLane;
+use ruiver::history::{HISTORY_FILE_SIZE, HISTORY_SIZE, QuiverHistory, parse_entry};
+use ruiver::terminal::{QuiverCompleter, QuiverHighlighter, QuiverPrompt, history_file_path};
 
 /// The lines of the history file.
 fn lines_of(path: &std::path::Path) -> Vec<String> {
@@ -235,7 +235,7 @@ fn the_lane_of_a_completion_is_the_one_of_the_policy() {
     let result = completer.complete(":load tests/", 11);
     assert!(!result.suggestions().is_empty());
     assert_eq!(
-        quiver_rs::completion::completion_at(":load tests/", 11, &[]).lane,
+        ruiver::completion::completion_at(":load tests/", 11, &[]).lane,
         CompletionLane::File
     );
 }

@@ -64,7 +64,7 @@ pub enum Decl {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::parser::{Decl, parse_source};
+/// use ruiver::parser::{Decl, parse_source};
 ///
 /// let decls = parse_source("@fsm => { start => q0 }").unwrap();
 /// assert!(matches!(decls[0], Decl::Fsm { .. }));

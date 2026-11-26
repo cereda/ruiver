@@ -62,7 +62,7 @@ pub struct HighlightSpan {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::highlighting::{HighlightKind, highlight_spans};
+/// use ruiver::highlighting::{HighlightKind, highlight_spans};
 ///
 /// let spans = highlight_spans(":rules");
 /// assert_eq!(spans.len(), 1);

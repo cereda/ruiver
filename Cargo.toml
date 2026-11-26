@@ -1,17 +1,18 @@
 [package]
-name = "quiver-rs"
+name = "ruiver"
 version = "3.0.1"
 edition = "2024"
-description = "A term-rewriting language for adaptive automata"
+description = "A Rust implementation of Quiver, a term-rewriting language for adaptive automata"
 license = "GPL-3.0-or-later"
 authors = ["Paulo Cereda"]
+repository = "https://github.com/cereda/ruiver"
 
 [lib]
-name = "quiver_rs"
+name = "ruiver"
 path = "src/lib.rs"
 
 [[bin]]
-name = "quiver-rs"
+name = "ruiver"
 path = "src/main.rs"
 
 [dependencies]

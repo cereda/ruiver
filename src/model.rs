@@ -255,7 +255,7 @@ impl ValueType {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::model::ValueType;
+    /// use ruiver::model::ValueType;
     ///
     /// assert_eq!(ValueType::Symbol.name(), "symbol");
     /// assert_eq!(ValueType::Automaton.name(), "automaton");
@@ -399,7 +399,7 @@ impl Default for Automaton {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::model::Automaton;
+    /// use ruiver::model::Automaton;
     ///
     /// let automaton = Automaton::default();
     /// assert!(automaton.states.is_empty());
@@ -500,7 +500,7 @@ impl StrategyKind {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::model::StrategyKind;
+    /// use ruiver::model::StrategyKind;
     ///
     /// assert_eq!(StrategyKind::First.name(), "FIRST");
     /// assert_eq!(StrategyKind::Repeat.name(), "REPEAT");

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The gates of the build. The workflow runs them on every push to the main
+# branch and on every pull request, so that the repository checks itself the
+# way the machine of the author does.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: The gates of the build
+    runs-on: ubuntu-latest
+    steps:
+      - name: The sources
+        uses: actions/checkout@v4
+
+      - name: The toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+
+      - name: The formatting
+        run: cargo fmt --check
+
+      - name: The lints
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: The build
+        run: cargo build --locked --all-targets
+
+      - name: The tests
+        run: cargo test --locked --all-targets
+
+      - name: The examples of the documentation
+        run: cargo test --locked --doc
+
+      - name: The documentation
+        run: cargo doc --locked --no-deps
+        env:
+          RUSTDOCFLAGS: -D missing_docs -D rustdoc::broken_intra_doc_links

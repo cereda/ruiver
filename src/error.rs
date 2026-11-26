@@ -23,7 +23,7 @@ use thiserror::Error;
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::error::QuiverError;
+/// use ruiver::error::QuiverError;
 ///
 /// let error = QuiverError::syntax(3, 12, "Unexpected character '<'");
 /// assert_eq!(error.to_string(), "line 3:col 12: Unexpected character '<'");
@@ -47,7 +47,7 @@ impl QuiverError {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::error::QuiverError;
+    /// use ruiver::error::QuiverError;
     ///
     /// let error = QuiverError::new(1, 1, "Unknown FSM key 'xyzzy'");
     /// assert_eq!(error.line, 1);
@@ -68,7 +68,7 @@ impl QuiverError {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::error::QuiverError;
+    /// use ruiver::error::QuiverError;
     ///
     /// let error = QuiverError::syntax(2, 5, "Expected '=>'");
     /// assert_eq!(error.column, 5);
@@ -83,7 +83,7 @@ impl QuiverError {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::error::NoInputError;
+/// use ruiver::error::NoInputError;
 ///
 /// let error = NoInputError;
 /// assert_eq!(
@@ -103,7 +103,7 @@ pub struct NoInputError;
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::error::FuelExhaustedError;
+/// use ruiver::error::FuelExhaustedError;
 ///
 /// let error = FuelExhaustedError("Step budget exhausted after 10 steps".to_string());
 /// assert!(error.to_string().starts_with("Step budget exhausted"));
@@ -120,7 +120,7 @@ pub struct FuelExhaustedError(pub String);
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::error::EpsilonClosureError;
+/// use ruiver::error::EpsilonClosureError;
 ///
 /// let error = EpsilonClosureError("the budget was exhausted after 10 internal steps".to_string());
 /// assert!(error.to_string().contains("internal steps"));
@@ -138,7 +138,7 @@ pub struct EpsilonClosureError(pub String);
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::error::RuntimeError;
+/// use ruiver::error::RuntimeError;
 ///
 /// let error = RuntimeError::quiver(0, 0, "Expected a integer value, got symbol");
 /// assert_eq!(
@@ -180,7 +180,7 @@ impl RuntimeError {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::error::RuntimeError;
+    /// use ruiver::error::RuntimeError;
     ///
     /// let error = RuntimeError::quiver(0, 0, "Not a set primitive");
     /// assert!(matches!(error, RuntimeError::Quiver { .. }));

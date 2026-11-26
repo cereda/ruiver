@@ -9,7 +9,7 @@
 //! line rewrites them, writing the attributes of a style in its own order and
 //! naming the defaults it turns off at the end of the style.
 
-use quiver_rs::colour::{LineKind, Palette, ReportLine};
+use ruiver::colour::{LineKind, Palette, ReportLine};
 
 /// The palette that paints.
 fn painting() -> Palette {

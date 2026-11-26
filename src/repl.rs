@@ -40,7 +40,7 @@ const FLAG_WORDS: &[&str] = &["on", "off"];
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::ReplResult;
+/// use ruiver::repl::ReplResult;
 ///
 /// let outcome = ReplResult::Printed(Vec::new());
 /// assert!(!outcome.finished());
@@ -60,8 +60,8 @@ impl ReplResult {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::ReportLine;
-    /// use quiver_rs::repl::ReplResult;
+    /// use ruiver::colour::ReportLine;
+    /// use ruiver::repl::ReplResult;
     ///
     /// let outcome = ReplResult::Printed(vec![ReportLine::new("true")]);
     /// assert_eq!(outcome.lines()[0].text, "true");
@@ -77,7 +77,7 @@ impl ReplResult {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::ReplResult;
+    /// use ruiver::repl::ReplResult;
     ///
     /// assert!(ReplResult::Finished(Vec::new()).finished());
     /// ```
@@ -119,7 +119,7 @@ type Handler = fn(&str, &mut QuiverSession) -> ReplResult;
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::REPL_COMMANDS;
+/// use ruiver::repl::REPL_COMMANDS;
 ///
 /// let load = REPL_COMMANDS.first().expect("the registry is not empty");
 /// assert_eq!(load.name, "load");
@@ -154,7 +154,7 @@ impl ReplCommandSpec {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::REPL_COMMANDS;
+    /// use ruiver::repl::REPL_COMMANDS;
     ///
     /// let quit = REPL_COMMANDS
     ///     .iter()
@@ -171,8 +171,8 @@ impl ReplCommandSpec {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::REPL_COMMANDS;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::REPL_COMMANDS;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let rules = REPL_COMMANDS
     ///     .iter()
@@ -342,8 +342,8 @@ pub static DEBUG_COMMANDS: &[ReplCommandSpec] = &[
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::QuiverRepl;
-/// use quiver_rs::session::QuiverSession;
+/// use ruiver::repl::QuiverRepl;
+/// use ruiver::session::QuiverSession;
 ///
 /// let mut repl = QuiverRepl::new(QuiverSession::new());
 /// assert_eq!(repl.prompt(), "quiver> ");
@@ -359,8 +359,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let repl = QuiverRepl::new(QuiverSession::new());
     /// assert!(!repl.in_debug_mode());
@@ -374,8 +374,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let repl = QuiverRepl::new(QuiverSession::new());
     /// assert!(repl.session().program.is_none());
@@ -389,8 +389,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut repl = QuiverRepl::new(QuiverSession::new());
     /// assert_eq!(repl.session_mut().reset()[0].text, "reset");
@@ -408,8 +408,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let repl = QuiverRepl::new(QuiverSession::new());
     /// let banner = repl.banner();
@@ -432,8 +432,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let repl = QuiverRepl::new(QuiverSession::new());
     /// assert!(!repl.in_debug_mode());
@@ -450,8 +450,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let repl = QuiverRepl::new(QuiverSession::new());
     /// assert_eq!(repl.prompt(), "quiver> ");
@@ -473,8 +473,8 @@ impl QuiverRepl {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::repl::QuiverRepl;
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::repl::QuiverRepl;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut repl = QuiverRepl::new(QuiverSession::new());
     /// let outcome = repl.execute(":quit");
@@ -531,7 +531,7 @@ impl QuiverRepl {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::command_name_of;
+/// use ruiver::repl::command_name_of;
 ///
 /// assert_eq!(command_name_of(":load file.quiver"), ":load");
 /// ```
@@ -547,7 +547,7 @@ pub fn command_name_of(line: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::command_argument_of;
+/// use ruiver::repl::command_argument_of;
 ///
 /// assert_eq!(command_argument_of(":load file.quiver"), "file.quiver");
 /// assert_eq!(command_argument_of(":rules"), "");
@@ -565,7 +565,7 @@ pub fn command_argument_of(line: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::{REPL_COMMANDS, find_command};
+/// use ruiver::repl::{REPL_COMMANDS, find_command};
 ///
 /// let command = find_command(REPL_COMMANDS, ":exit").expect("the command is known");
 /// assert_eq!(command.name, "quit");
@@ -589,7 +589,7 @@ pub fn find_command<'a>(
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::repl_help;
+/// use ruiver::repl::repl_help;
 ///
 /// assert_eq!(repl_help()[0].text, "Commands:");
 /// ```
@@ -617,7 +617,7 @@ pub fn repl_help() -> Vec<ReportLine> {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::debug_help;
+/// use ruiver::repl::debug_help;
 ///
 /// assert_eq!(debug_help()[0].text, "Debug commands:");
 /// ```
@@ -633,7 +633,7 @@ pub fn debug_help() -> Vec<ReportLine> {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::repl::{DEBUG_COMMANDS, help_text};
+/// use ruiver::repl::{DEBUG_COMMANDS, help_text};
 ///
 /// let help = help_text("Debug commands", DEBUG_COMMANDS);
 /// assert_eq!(help[0].text, "Debug commands:");
@@ -664,7 +664,7 @@ pub fn help_text(title: &str, commands: &[ReplCommandSpec]) -> Vec<ReportLine> {
 /// # Examples
 ///
 /// ```no_run
-/// use quiver_rs::repl::run_repl_with_load;
+/// use ruiver::repl::run_repl_with_load;
 ///
 /// run_repl_with_load(Some("program.quiver"));
 /// ```
@@ -683,8 +683,8 @@ pub fn run_repl_with_load(load: Option<&str>) {
 /// # Examples
 ///
 /// ```no_run
-/// use quiver_rs::repl::run_repl_with_options;
-/// use quiver_rs::terminal::ReplOptions;
+/// use ruiver::repl::run_repl_with_options;
+/// use ruiver::terminal::ReplOptions;
 ///
 /// let options = ReplOptions::from_environment();
 /// run_repl_with_options(options, Some("program.quiver"));

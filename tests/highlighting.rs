@@ -6,7 +6,7 @@
 //! paints, and the terminal layer paints them. The expectations are the ones of
 //! the reference implementation, whose policy was read from its own source.
 
-use quiver_rs::highlighting::{HighlightKind, highlight_spans};
+use ruiver::highlighting::{HighlightKind, highlight_spans};
 
 /// The kinds of the spans of a line, in order.
 fn kinds_of(buffer: &str) -> Vec<HighlightKind> {

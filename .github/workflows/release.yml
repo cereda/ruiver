@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The build of a release. The workflow runs on a tag of the shape vX.Y.Z: it
+# builds the binary of every target of the matrix on the runners of GitHub,
+# packages it with the files of the project, and publishes the archives in
+# the release of the tag.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: The binary of ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            kind: tar.gz
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            kind: tar.gz
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-latest
+            kind: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            kind: zip
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            kind: tar.gz
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            kind: tar.gz
+    steps:
+      - name: The sources
+        uses: actions/checkout@v4
+
+      - name: The toolchain
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+
+      - name: The cross linker
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-aarch64-linux-gnu
+
+      - name: The build
+        run: cargo build --locked --release --target ${{ matrix.target }}
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+
+      - name: The package
+        shell: bash
+        run: |
+          binary=target/${{ matrix.target }}/release/ruiver
+          if [ -f "$binary.exe" ]; then binary="$binary.exe"; fi
+          python .github/package.py \
+            --target ${{ matrix.target }} \
+            --binary "$binary" \
+            --kind ${{ matrix.kind }}
+
+      - name: The artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruiver-${{ matrix.target }}
+          path: dist/ruiver-${{ matrix.target }}.*
+          if-no-files-found: error
+
+  release:
+    name: The release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: The sources
+        uses: actions/checkout@v4
+
+      - name: The artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: The checksums
+        run: |
+          cd dist
+          sha256sum ruiver-* > checksums.txt
+          cat checksums.txt
+
+      - name: The notes
+        run: python .github/notes.py "${{ github.ref_name }}" > notes.md
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ github.ref_name }}"
+          version="${tag#v}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" --clobber dist/*
+          else
+            gh release create "$tag" \
+              --title "ruiver $version" \
+              --notes-file notes.md \
+              dist/*
+          fi

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `quiver-rs`: a term-rewriting language for adaptive automata.
+//! `ruiver`: the Rust port of Quiver, a term-rewriting language for adaptive automata.
 //!
 //! Quiver describes an automaton whose transitions rewrite themselves while the
 //! automaton runs. A program declares the automaton in a header and the rewriting
@@ -42,7 +42,7 @@
 //! source of the program and the symbols of the input:
 //!
 //! ```
-//! use quiver_rs::program::run_quiver;
+//! use ruiver::program::run_quiver;
 //!
 //! let source = r#"
 //! @fsm => {

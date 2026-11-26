@@ -98,6 +98,27 @@ completion of the commands, of their arguments, of the files and of the symbols 
 program, the highlighting of the line being edited, and a history that outlives the
 session.
 
+The session has a few options of its own:
+
+| Option | Effect |
+|---|---|
+| `--load FILE` | The Quiver source file to load before the session starts. |
+| `--no-history` | Keep the history of the session in memory alone. |
+| `--history PATH` | The file the history of the session is kept in. |
+| `--no-banner` | Open the session with no banner. |
+| `--color` | Paint the output, even when it does not go to a terminal. |
+| `--no-color` | Never paint the output. |
+
+### The completion of the command line
+
+The tool writes the completion of its own command line for the shells it knows:
+
+```bash
+quiver-rs --generate-completion zsh > ~/.zfunc/_quiver-rs
+```
+
+The shells are `bash`, `elvish`, `fish`, `powershell` and `zsh`.
+
 ## Using the library
 
 The crate exposes the whole pipeline, so a program can be parsed, inspected and run

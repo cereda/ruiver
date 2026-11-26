@@ -669,12 +669,28 @@ pub fn help_text(title: &str, commands: &[ReplCommandSpec]) -> Vec<ReportLine> {
 /// run_repl_with_load(Some("program.quiver"));
 /// ```
 pub fn run_repl_with_load(load: Option<&str>) {
+    let options = crate::terminal::ReplOptions::from_environment();
+    run_repl_with_options(options, load);
+}
+
+/// Starts the interactive session with the given options.
+///
+/// The options tell the session what to do with the history of the session, with
+/// the colours of the output and with the banner it opens with. The program is
+/// loaded before the session reads its first line, and the report of the load is
+/// printed as the report of any other command.
+///
+/// # Examples
+///
+/// ```no_run
+/// use quiver_rs::repl::run_repl_with_options;
+/// use quiver_rs::terminal::ReplOptions;
+///
+/// let options = ReplOptions::from_environment();
+/// run_repl_with_options(options, Some("program.quiver"));
+/// ```
+pub fn run_repl_with_options(mut options: crate::terminal::ReplOptions, load: Option<&str>) {
     let mut repl = QuiverRepl::new(QuiverSession::new());
-    let mut options = crate::terminal::ReplOptions {
-        state_home: std::env::var("XDG_STATE_HOME").ok(),
-        home: std::env::var("HOME").ok(),
-        ..Default::default()
-    };
     if let Some(path) = load {
         options.opening = repl.session_mut().load(path);
     }

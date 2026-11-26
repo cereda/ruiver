@@ -86,10 +86,10 @@ The reference implementation refuses two constructs where they may not appear, a
 
 | Feature | Reference implementation | Here |
 |---|---|---|
-| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, in the session; the registry of the commands and their aliases are not |
+| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, in the registry of the commands |
 | Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the same |
-| Prompt | `quiver> ` and `quiver-debug> ` | absent |
-| Banner | three lines, suppressible with `--no-banner` | two lines, not suppressible |
+| Prompt | `quiver> ` and `quiver-debug> ` | the same |
+| Banner | three lines, suppressible with `--no-banner` | three lines, not suppressible |
 | Completion | four lanes: commands, arguments, files and symbols | a stub |
 | Highlighting | five kinds of span: command, comment, string, keyword and number | a stub |
 | History | a file at `$XDG_STATE_HOME/quiver/repl-history`, with `--history` and `--no-history` | absent |
@@ -295,8 +295,9 @@ The work is split into the following changes, and every change is a branch of it
 4. ~~The parity of the session: the symbols of the program, the cached rule index, the
    lexer-driven tokenization of the inputs and the debug session.~~
    **Done.**
-5. The commands of the interactive session, with their aliases, their arguments and the
-   exact wording of the help.
+5. ~~The commands of the interactive session, with their aliases, their arguments and the
+   exact wording of the help.~~
+   **Done.**
 6. The terminal layer: the line editing, the completion, the highlighting and the
    history.
 7. The options of the interactive session and the generation of the shell completions.

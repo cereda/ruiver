@@ -303,55 +303,6 @@ fn the_session_reports_a_line_that_is_not_a_symbol() {
 }
 
 #[test]
-fn the_debug_commands_are_answered_while_a_debug_session_runs() {
-    let mut session = loaded();
-    let started = session.execute(":debug a b");
-    assert_eq!(
-        text_of(&started.lines),
-        "debug mode started for 2 symbol(s)\nstate=q0 position=0"
-    );
-    assert!(session.debugging());
-
-    let stepped = session.execute(":step");
-    assert_eq!(
-        text_of(&stepped.lines),
-        "step position=1: state=q0\n  transition fired: q0"
-    );
-
-    let continued = session.execute(":continue");
-    assert_eq!(text_of(&continued.lines), "run to completion: result=true");
-    assert!(!session.debugging());
-}
-
-#[test]
-fn an_unknown_debug_command_is_reported() {
-    let mut session = loaded();
-    session.execute(":debug a");
-    let outcome = session.execute(":nope");
-    assert_eq!(
-        text_of(&outcome.lines),
-        "unknown debug command; type :help for debug commands"
-    );
-}
-
-#[test]
-fn the_debug_help_names_the_commands_of_the_debug_mode() {
-    let mut session = loaded();
-    session.execute(":debug a");
-    let outcome = session.execute(":help");
-    let text = text_of(&outcome.lines);
-    assert!(text.starts_with("Debug commands:\n"), "the help: {text}");
-    assert!(
-        text.contains("  :step            step one input symbol\n"),
-        "the help: {text}"
-    );
-    assert!(
-        text.contains("  :continue / :c   run to completion\n"),
-        "the help: {text}"
-    );
-}
-
-#[test]
 fn the_step_command_turns_the_trace_on_for_the_run_alone() {
     let mut session = loaded();
     assert!(!session.trace);

@@ -44,6 +44,15 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 - The **debug commands** of the interactive session: `:debug` starts the step-by-step
   walk over an input, and `:step`, `:inspect`, `:continue` and `:quit` drive it while it
   runs.
+- The **registry of the commands** of the interactive session: every command knows its
+  name, its aliases, its usage, its one-line help and the completion its argument
+  accepts, and the help is the one of the reference implementation, word for word.
+- The **prompt** of the interactive session: `quiver> ` in the main mode, and
+  `quiver-debug> ` while a debug session runs.
+- The **banner** of the interactive session: the three lines of the reference
+  implementation, and the prompt is printed before every line the session reads, so that
+  the transcript of a session that is piped is the transcript of the session, byte for
+  byte.
 
 ### Changed
 

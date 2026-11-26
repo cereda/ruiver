@@ -121,9 +121,12 @@ loaded, the strategy the user chose, the flags of the trace and of the non-deter
 and the debug session when one is running. It knows nothing of the terminal, and it
 answers the commands with the lines they print.
 
-`repl` owns the registry of the commands and the loop that reads the lines. The split
-mirrors the reference implementation: the session is testable on its own, and the loop is
-a thin layer on top of it.
+`repl::QuiverRepl` is the facade of the session: it owns the session and the registry of
+the commands, and it answers every line with the lines to print. The registry names each
+command, its aliases, its usage, its one-line help and the completion its argument
+accepts, and the facade owns the banner and the prompt of the session. The split mirrors
+the reference implementation: the session is testable on its own, and the loop is a thin
+layer on top of it.
 
 ### `colour`, `completion` and `highlighting`: the presentation
 

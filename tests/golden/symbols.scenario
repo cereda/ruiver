@@ -1,0 +1,4 @@
+program: symbols
+---
+a, b
+:rules

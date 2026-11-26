@@ -1,0 +1,10 @@
+Quiver REPL: a term rewriting language for adaptive automata
+Type :help for commands, :quit to exit.
+
+Loaded tests/programs/symbols.quiver: 0 rule(s), 0 strategy(ies)
+  FSM: start=q0, accepting=q3
+  mapping: 3 transition(s)
+  input: (none declared; give one on the command line)
+quiver> false
+quiver> (no rules loaded)
+quiver> 

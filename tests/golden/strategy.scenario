@@ -1,0 +1,9 @@
+program: strategy
+---
+:rules
+:strategy all
+:rules
+:strategy repeat max 5
+:rules
+:strategy first
+:rules

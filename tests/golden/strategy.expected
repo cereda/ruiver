@@ -1,0 +1,17 @@
+Quiver REPL: a term rewriting language for adaptive automata
+Type :help for commands, :quit to exit.
+
+Loaded tests/programs/strategy.quiver: 0 rule(s), 1 strategy(ies)
+  FSM: start=q0, accepting=q1
+  mapping: 1 transition(s)
+  input: (none declared; give one on the command line)
+quiver> Loaded rules (1):
+  [0] (q0,a) -> ($x,$n) => { 2 clause(s) }
+Active strategy: REPEAT (1 rules)
+quiver> strategy set to ALL (maxIterations=100)
+quiver> (no rules loaded)
+quiver> strategy set to REPEAT (maxIterations=5)
+quiver> (no rules loaded)
+quiver> strategy set to FIRST (maxIterations=100)
+quiver> (no rules loaded)
+quiver> 

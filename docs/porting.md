@@ -359,7 +359,9 @@ The work is split into the following changes, and every change is a branch of it
    **Done.**
 7. ~~The options of the interactive session and the generation of the shell completions.~~
    **Done.**
-8. The tests of the interactive session, compared against the reference implementation.
+8. ~~The tests of the interactive session, compared against the reference implementation.~~
+   **Done.** The transcripts of sixteen scenarios of a session are the ones of the
+   reference implementation, byte for byte, and the suite keeps them as data.
 
 The differences above are closed by the following changes, one per difference:
 

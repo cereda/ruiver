@@ -1,0 +1,4 @@
+program: none
+---
+:load tests/programs/abn.quiver
+:rules

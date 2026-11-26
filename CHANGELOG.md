@@ -73,6 +73,10 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   other, and a command line that takes both is reported as a mistake of the user.
 - The **completion of the command line**, which is generated for `bash`, `elvish`,
   `fish`, `powershell` and `zsh` by the `--generate-completion` option.
+- The **transcripts of the interactive session**: sixteen scenarios of a session are
+  checked against the transcripts of the reference implementation, byte for byte. The
+  transcripts are data of the test suite, and the test that regenerates them needs the
+  reference implementation, which lives outside this repository.
 
 ### Changed
 

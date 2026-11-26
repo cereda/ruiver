@@ -10,10 +10,10 @@
 mod common;
 
 use common::program;
-use quiver_rs::session::QuiverSession;
+use ruiver::session::QuiverSession;
 
 /// The lines of a report, as a single string.
-fn text_of(lines: &[quiver_rs::colour::ReportLine]) -> String {
+fn text_of(lines: &[ruiver::colour::ReportLine]) -> String {
     lines
         .iter()
         .map(|line| line.text.as_str())
@@ -86,7 +86,7 @@ fn a_load_clears_the_strategy_the_user_had_chosen() {
     let summary = session.summary().expect("the session holds a program");
     assert_eq!(
         summary.active_strategy.kind,
-        quiver_rs::model::StrategyKind::First
+        ruiver::model::StrategyKind::First
     );
 }
 
@@ -241,7 +241,7 @@ fn a_load_during_a_debug_session_keeps_the_new_program_intact() {
 
 #[test]
 fn an_input_line_is_tokenized_by_the_lexer_of_the_language() {
-    use quiver_rs::session::tokenize_input;
+    use ruiver::session::tokenize_input;
 
     assert_eq!(
         tokenize_input("a, b").unwrap(),
@@ -262,7 +262,7 @@ fn an_input_line_is_tokenized_by_the_lexer_of_the_language() {
 
 #[test]
 fn the_reserved_word_epsilon_is_refused_in_an_input_line() {
-    use quiver_rs::session::tokenize_input;
+    use ruiver::session::tokenize_input;
 
     let failure = tokenize_input("epsilon").unwrap_err();
     assert_eq!(
@@ -273,7 +273,7 @@ fn the_reserved_word_epsilon_is_refused_in_an_input_line() {
 
 #[test]
 fn a_token_that_is_not_a_symbol_is_refused_in_an_input_line() {
-    use quiver_rs::session::tokenize_input;
+    use ruiver::session::tokenize_input;
 
     let failure = tokenize_input("+").unwrap_err();
     assert_eq!(
@@ -284,7 +284,7 @@ fn a_token_that_is_not_a_symbol_is_refused_in_an_input_line() {
 
 #[test]
 fn a_line_that_cannot_be_read_is_refused() {
-    use quiver_rs::session::tokenize_input;
+    use ruiver::session::tokenize_input;
 
     let failure = tokenize_input("!").unwrap_err();
     assert_eq!(

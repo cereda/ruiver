@@ -57,7 +57,7 @@ impl ReportLine {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::{LineKind, ReportLine};
+    /// use ruiver::colour::{LineKind, ReportLine};
     ///
     /// let line = ReportLine::new("true");
     /// assert_eq!(line.text, "true");
@@ -75,7 +75,7 @@ impl ReportLine {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::{LineKind, ReportLine};
+    /// use ruiver::colour::{LineKind, ReportLine};
     ///
     /// let line = ReportLine::with_kind("true", LineKind::Recognized);
     /// assert_eq!(line.kind, LineKind::Recognized);
@@ -104,7 +104,7 @@ impl Palette {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::Palette;
+    /// use ruiver::colour::Palette;
     ///
     /// let plain = Palette::new(false);
     /// assert_eq!(plain.paint_prompt("quiver> "), "quiver> ");
@@ -118,7 +118,7 @@ impl Palette {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::Palette;
+    /// use ruiver::colour::Palette;
     ///
     /// assert!(!Palette::new(false).enabled());
     /// ```
@@ -135,7 +135,7 @@ impl Palette {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::{LineKind, Palette, ReportLine};
+    /// use ruiver::colour::{LineKind, Palette, ReportLine};
     ///
     /// let palette = Palette::new(false);
     /// let line = ReportLine::with_kind("true", LineKind::Recognized);
@@ -167,7 +167,7 @@ impl Palette {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::Palette;
+    /// use ruiver::colour::Palette;
     ///
     /// let palette = Palette::new(false);
     /// assert_eq!(palette.paint_prompt("quiver> "), "quiver> ");
@@ -190,7 +190,7 @@ impl Palette {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::{LineKind, Palette, ReportLine};
+    /// use ruiver::colour::{LineKind, Palette, ReportLine};
     ///
     /// let palette = Palette::new(true);
     /// let line = ReportLine::with_kind("true", LineKind::Recognized);
@@ -226,7 +226,7 @@ impl Palette {
 /// # Examples
 ///
 /// ```no_run
-/// use quiver_rs::colour::standard_output_paints;
+/// use ruiver::colour::standard_output_paints;
 ///
 /// let paints = standard_output_paints();
 /// ```
@@ -261,7 +261,7 @@ impl ColourPolicy {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::ColourPolicy;
+    /// use ruiver::colour::ColourPolicy;
     ///
     /// let policy = ColourPolicy::new(Some(true));
     /// assert!(policy.paints(false));
@@ -281,7 +281,7 @@ impl ColourPolicy {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::ColourPolicy;
+    /// use ruiver::colour::ColourPolicy;
     ///
     /// let policy = ColourPolicy::new(None);
     /// assert!(policy.paints(true));
@@ -314,7 +314,7 @@ impl ColourOptions {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::ColourOptions;
+    /// use ruiver::colour::ColourOptions;
     ///
     /// let options = ColourOptions::new();
     /// assert_eq!(options.choice(), None);
@@ -336,7 +336,7 @@ impl ColourOptions {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::colour::ColourOptions;
+    /// use ruiver::colour::ColourOptions;
     ///
     /// let mut options = ColourOptions::new();
     /// options.color = true;

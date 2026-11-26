@@ -1,4 +1,4 @@
-# Quiver vs. quiver-rs benchmark
+# Quiver vs. Ruiver benchmark
 
 Both implementations were verified to produce identical results on every program of the
 suite of the reference implementation: the 64 programs of `tests/programs` and the 27
@@ -9,7 +9,7 @@ six inputs each, and the two agree in 637 of 637 comparisons.
 
 | Artifact | Size | Notes |
 |---|---|---|
-| Rust binary (`quiver-rs`) | 3,155,592 bytes (~3.0 MB) | Self-contained, no runtime needed |
+| Rust binary (`ruiver`) | 3,155,592 bytes (~3.0 MB) | Self-contained, no runtime needed |
 | Kotlin shadow jar | 3,820,963 bytes (~3.7 MB) | Requires an installed JRE |
 | Kotlin thin jar | 336,842 bytes | Not self-contained (needs classpath) |
 

@@ -33,8 +33,8 @@ use std::collections::BTreeMap;
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::type_error;
-/// use quiver_rs::model::Value;
+/// use ruiver::interpreter::type_error;
+/// use ruiver::model::Value;
 ///
 /// let error = type_error("integer", &Value::symbol("q0"));
 /// assert_eq!(error.to_string(), "line 0:col 0: Expected a integer value, got symbol");
@@ -60,8 +60,8 @@ pub fn type_error(expected: &str, value: &Value) -> RuntimeError {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::match_term;
-/// use quiver_rs::model::{Expr, Value};
+/// use ruiver::interpreter::match_term;
+/// use ruiver::model::{Expr, Value};
 ///
 /// let pattern = Expr::sym("a");
 /// let subject = Value::symbol("a");
@@ -574,7 +574,7 @@ impl Fuel {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::interpreter::Fuel;
+    /// use ruiver::interpreter::Fuel;
     ///
     /// let mut fuel = Fuel::new(10);
     /// assert_eq!(fuel.remaining, 10);
@@ -597,7 +597,7 @@ impl Fuel {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::interpreter::Fuel;
+    /// use ruiver::interpreter::Fuel;
     ///
     /// let mut fuel = Fuel::new(1);
     /// assert!(fuel.consume().is_ok());
@@ -641,7 +641,7 @@ impl StepResult {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::interpreter::StepResult;
+    /// use ruiver::interpreter::StepResult;
     ///
     /// let result = StepResult::new(Some("q1".to_string()));
     /// assert_eq!(result.next_state.as_deref(), Some("q1"));
@@ -672,8 +672,8 @@ impl StepResult {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::{step, Fuel};
-/// use quiver_rs::model::{Automaton, Label};
+/// use ruiver::interpreter::{step, Fuel};
+/// use ruiver::model::{Automaton, Label};
 ///
 /// let mut automaton = Automaton::new("q0");
 /// let mut fuel = Fuel::new(10);
@@ -724,7 +724,7 @@ pub fn step(
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::RunOptions;
+/// use ruiver::interpreter::RunOptions;
 ///
 /// let options = RunOptions {
 ///     strategy: None,
@@ -1027,8 +1027,8 @@ fn apply_clause(
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::type_compatible;
-/// use quiver_rs::model::{Expr, Value};
+/// use ruiver::interpreter::type_compatible;
+/// use ruiver::model::{Expr, Value};
 ///
 /// assert!(type_compatible(&Expr::sym("a"), &Value::symbol("a")));
 /// assert!(!type_compatible(
@@ -1656,8 +1656,8 @@ pub struct FrontierState {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::recognize_nondet;
-/// use quiver_rs::model::Automaton;
+/// use ruiver::interpreter::recognize_nondet;
+/// use ruiver::model::Automaton;
 ///
 /// let automaton = Automaton::new("q0");
 /// let input = vec!["a".to_string()];
@@ -1722,8 +1722,8 @@ pub fn recognize_nondet(
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::recognize;
-/// use quiver_rs::model::Automaton;
+/// use ruiver::interpreter::recognize;
+/// use ruiver::model::Automaton;
 ///
 /// let mut automaton = Automaton::new("q0");
 /// let input = vec!["a".to_string()];
@@ -1894,8 +1894,8 @@ pub fn step_nondet(
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::Recognizer;
-/// use quiver_rs::model::Automaton;
+/// use ruiver::interpreter::Recognizer;
+/// use ruiver::model::Automaton;
 ///
 /// let mut recognizer = Recognizer::new(Automaton::new("q0"), None, false, 100, None);
 /// recognizer.input = vec!["a".to_string()];
@@ -1945,8 +1945,8 @@ impl Recognizer {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::interpreter::Recognizer;
-    /// use quiver_rs::model::Automaton;
+    /// use ruiver::interpreter::Recognizer;
+    /// use ruiver::model::Automaton;
     ///
     /// let recognizer = Recognizer::new(Automaton::new("q0"), None, false, 100, None);
     /// assert_eq!(recognizer.state, "q0");

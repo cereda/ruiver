@@ -108,7 +108,7 @@ pub struct LoadedProgram {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::HeaderFacts;
+/// use ruiver::program::HeaderFacts;
 ///
 /// let facts = HeaderFacts::none();
 /// assert!(!facts.present);
@@ -144,7 +144,7 @@ impl HeaderFacts {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::program::HeaderFacts;
+    /// use ruiver::program::HeaderFacts;
     ///
     /// let facts = HeaderFacts::none();
     /// assert!(!facts.present);
@@ -173,7 +173,7 @@ impl HeaderFacts {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::load_program;
+/// use ruiver::program::load_program;
 ///
 /// let outcome = load_program("does-not-exist.quiver");
 /// assert!(outcome.is_err());
@@ -209,7 +209,7 @@ pub struct ProgramSummary {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::{load_program, LoadFailure};
+/// use ruiver::program::{load_program, LoadFailure};
 ///
 /// let failure = load_program("does-not-exist.quiver").unwrap_err();
 /// assert_eq!(failure.path, "does-not-exist.quiver");
@@ -245,7 +245,7 @@ impl std::error::Error for LoadFailure {}
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::load_program;
+/// use ruiver::program::load_program;
 ///
 /// let outcome = load_program("does-not-exist.quiver");
 /// assert!(outcome.is_err());
@@ -327,11 +327,11 @@ fn header_facts(fsm: Option<&Decl>, automaton: &Automaton) -> HeaderFacts {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::model::Automaton;
-/// use quiver_rs::program::symbols_of;
+/// use ruiver::model::Automaton;
+/// use ruiver::program::symbols_of;
 ///
 /// let mut automaton = Automaton::new("q0");
-/// automaton.add_transition_symbol("q0", "b", "q1", quiver_rs::model::Value::symbol("b"));
+/// automaton.add_transition_symbol("q0", "b", "q1", ruiver::model::Value::symbol("b"));
 /// assert_eq!(symbols_of(&automaton), vec!["b".to_string()]);
 /// ```
 pub fn symbols_of(automaton: &Automaton) -> Vec<String> {
@@ -360,11 +360,11 @@ pub fn symbols_of(automaton: &Automaton) -> Vec<String> {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::model::Rule;
-/// use quiver_rs::program::rule_line;
+/// use ruiver::model::Rule;
+/// use ruiver::program::rule_line;
 ///
 /// let rule = Rule {
-///     pattern: quiver_rs::model::Expr::sym("a"),
+///     pattern: ruiver::model::Expr::sym("a"),
 ///     guard: None,
 ///     clauses: Vec::new(),
 /// };
@@ -384,7 +384,7 @@ pub fn rule_line(index: usize, rule: &Rule) -> String {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::load_report;
+/// use ruiver::program::load_report;
 /// ```
 pub fn load_report(summary: &ProgramSummary) -> Vec<ReportLine> {
     let mut lines = vec![ReportLine::new(format!(
@@ -421,7 +421,7 @@ pub fn load_report(summary: &ProgramSummary) -> Vec<ReportLine> {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::input_fact;
+/// use ruiver::program::input_fact;
 ///
 /// assert_eq!(
 ///     input_fact(None),
@@ -444,7 +444,7 @@ pub fn input_fact(input: Option<&[String]>) -> String {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::{load_program, rules_report};
+/// use ruiver::program::{load_program, rules_report};
 ///
 /// let outcome = load_program("does-not-exist.quiver");
 /// assert!(outcome.is_err());
@@ -493,7 +493,7 @@ pub fn rules_report(summary: &ProgramSummary) -> Vec<ReportLine> {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::program::{inspect_report, load_program};
+/// use ruiver::program::{inspect_report, load_program};
 ///
 /// let outcome = load_program("does-not-exist.quiver");
 /// assert!(outcome.is_err());

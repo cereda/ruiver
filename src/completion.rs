@@ -63,7 +63,7 @@ impl CompletionCandidate {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::completion::CompletionCandidate;
+    /// use ruiver::completion::CompletionCandidate;
     ///
     /// let candidate = CompletionCandidate::new(":rules".to_string());
     /// assert_eq!(candidate.value, ":rules");
@@ -81,7 +81,7 @@ impl CompletionCandidate {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::completion::CompletionCandidate;
+    /// use ruiver::completion::CompletionCandidate;
     ///
     /// let candidate = CompletionCandidate::described(":rules".to_string(), "list the rules".to_string());
     /// assert_eq!(candidate.description.as_deref(), Some("list the rules"));
@@ -114,7 +114,7 @@ impl Completion {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::completion::{Completion, CompletionLane};
+    /// use ruiver::completion::{Completion, CompletionLane};
     ///
     /// let completion = Completion::new(CompletionLane::Command, ":ru".to_string(), Vec::new());
     /// assert_eq!(completion.lane, CompletionLane::Command);
@@ -141,9 +141,9 @@ impl Completion {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::completion::CompletionLane;
+/// use ruiver::completion::CompletionLane;
 ///
-/// let completion = quiver_rs::completion::completion_at(":ru", 3, &[]);
+/// let completion = ruiver::completion::completion_at(":ru", 3, &[]);
 /// assert_eq!(completion.lane, CompletionLane::Command);
 /// ```
 pub fn completion_at(buffer: &str, cursor: usize, symbols: &[String]) -> Completion {
@@ -235,7 +235,7 @@ fn input_completion(word: &str, symbols: &[String]) -> Completion {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::completion::word_at;
+/// use ruiver::completion::word_at;
 ///
 /// assert_eq!(word_at(":load file.quiver", 5), ":load");
 /// assert_eq!(word_at("a, b", 4), "b");
@@ -258,7 +258,7 @@ pub fn word_at(buffer: &str, cursor: usize) -> String {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::completion::head_at;
+/// use ruiver::completion::head_at;
 ///
 /// assert_eq!(head_at("  :load file", 5), ":lo");
 /// ```

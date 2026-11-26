@@ -11,7 +11,7 @@
 mod common;
 
 use common::program;
-use quiver_rs::parser::parse_source;
+use ruiver::parser::parse_source;
 
 /// The message the reference implementation reports for the reserved word.
 const RESERVED_EPSILON: &str =

@@ -357,20 +357,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "quiver-rs"
-version = "3.0.1"
-dependencies = [
- "clap",
- "clap_complete",
- "nu-ansi-term",
- "num-bigint",
- "num-traits",
- "reedline",
- "serde",
- "thiserror",
-]
-
-[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -404,6 +390,20 @@ dependencies = [
  "strum",
  "unicode-segmentation",
  "unicode-width",
+]
+
+[[package]]
+name = "ruiver"
+version = "3.0.1"
+dependencies = [
+ "clap",
+ "clap_complete",
+ "nu-ansi-term",
+ "num-bigint",
+ "num-traits",
+ "reedline",
+ "serde",
+ "thiserror",
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The command-line interface of quiver-rs.
+//! The command-line interface of Ruiver.
 //!
 //! The module owns the surface of the tool: the three subcommands, the options
 //! of each of them, the generation of the completions of the shells, and the
@@ -32,7 +32,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// summarizes a program. A bare invocation prints the summary of the surface and
 /// ends successfully.
 #[derive(Parser)]
-#[command(name = "quiver-rs")]
+#[command(name = "ruiver")]
 #[command(about = "Quiver: a term rewriting language for adaptive automata")]
 #[command(long_about = None)]
 #[command(version = VERSION)]
@@ -121,7 +121,7 @@ enum Commands {
 /// # Examples
 ///
 /// ```no_run
-/// use quiver_rs::cli::run;
+/// use ruiver::cli::run;
 ///
 /// run();
 /// ```
@@ -144,7 +144,7 @@ pub fn run() {
         // that closes the pipe early (`head`, for one) ends the writing
         // quietly, the way the other tools of the shell do.
         let mut buffer = Vec::new();
-        generate(shell, &mut command, "quiver-rs", &mut buffer);
+        generate(shell, &mut command, "ruiver", &mut buffer);
         let mut out = std::io::stdout();
         let _ = out.write_all(&buffer);
         let _ = out.flush();
@@ -274,7 +274,7 @@ fn failure(message: impl Into<String>) -> ReportLine {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::cli::input_of;
+/// use ruiver::cli::input_of;
 ///
 /// assert_eq!(input_of(&[]), Ok(None));
 /// assert_eq!(input_of(&["a".to_string(), "b".to_string()]).unwrap().unwrap().len(), 2);
@@ -306,7 +306,7 @@ pub fn input_of(symbols: &[String]) -> Result<Option<&[String]>, String> {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::cli::colour_choice;
+/// use ruiver::cli::colour_choice;
 ///
 /// assert_eq!(colour_choice(false, false), Ok(None));
 /// assert_eq!(colour_choice(true, false), Ok(Some(true)));
@@ -331,7 +331,7 @@ pub fn colour_choice(color: bool, no_color: bool) -> Result<Option<bool>, String
 /// # Examples
 ///
 /// ```no_run
-/// use quiver_rs::cli::usage_failure;
+/// use ruiver::cli::usage_failure;
 ///
 /// usage_failure("repl", "--color and --no-color cannot be used together");
 /// ```

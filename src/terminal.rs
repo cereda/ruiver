@@ -88,7 +88,7 @@ impl ReplOptions {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::ReplOptions;
+    /// use ruiver::terminal::ReplOptions;
     ///
     /// let options = ReplOptions::from_environment();
     /// assert!(options.show_banner);
@@ -113,7 +113,7 @@ impl ReplOptions {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::terminal::history_file_path;
+/// use ruiver::terminal::history_file_path;
 ///
 /// let path = history_file_path(Some("/state"), Some("home-of-the-user")).expect("there is a home");
 /// assert_eq!(path, std::path::PathBuf::from("/state/quiver/repl-history"));
@@ -150,7 +150,7 @@ impl QuiverPrompt {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::QuiverPrompt;
+    /// use ruiver::terminal::QuiverPrompt;
     ///
     /// let prompt = QuiverPrompt::new("quiver> ");
     /// assert_eq!(prompt.text(), "quiver> ");
@@ -164,7 +164,7 @@ impl QuiverPrompt {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::QuiverPrompt;
+    /// use ruiver::terminal::QuiverPrompt;
     ///
     /// let prompt = QuiverPrompt::new("quiver-debug> ");
     /// assert_eq!(prompt.text(), "quiver-debug> ");
@@ -226,7 +226,7 @@ impl QuiverHighlighter {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::QuiverHighlighter;
+    /// use ruiver::terminal::QuiverHighlighter;
     ///
     /// let highlighter = QuiverHighlighter::new(false);
     /// assert!(!highlighter.paints());
@@ -240,7 +240,7 @@ impl QuiverHighlighter {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::QuiverHighlighter;
+    /// use ruiver::terminal::QuiverHighlighter;
     ///
     /// assert!(QuiverHighlighter::new(true).paints());
     /// ```
@@ -303,7 +303,7 @@ impl QuiverCompleter {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::QuiverCompleter;
+    /// use ruiver::terminal::QuiverCompleter;
     ///
     /// let completer = QuiverCompleter::new();
     /// assert!(completer.symbols().lock().expect("the lock is free").is_empty());
@@ -319,7 +319,7 @@ impl QuiverCompleter {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::terminal::QuiverCompleter;
+    /// use ruiver::terminal::QuiverCompleter;
     ///
     /// let completer = QuiverCompleter::new();
     /// let symbols = completer.symbols();

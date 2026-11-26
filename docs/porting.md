@@ -6,6 +6,18 @@ the differences that are still to be closed.
 
 ## The deliberate differences
 
+### The tool is named `ruiver`
+
+The reference implementation is named `quiver`, and this implementation is named
+`ruiver`: the name is a small joke, and the Rust quiver of the original. The name of the
+language is the same in the two, and so is everything the language touches: the programs
+are still `.quiver` files, the prompt of the session still says `quiver> `, and the
+history of the session is still kept in `$XDG_STATE_HOME/quiver/repl-history`, so that the
+two tools share it.
+
+The crate is not published on crates.io: the project lives in its own repository,
+<https://github.com/cereda/ruiver>.
+
 ### The sets are vectors
 
 The reference implementation holds a set in a `LinkedHashSet`, which keeps the insertion
@@ -48,7 +60,7 @@ Error: --color and --no-color cannot be used together
 # This implementation:
 error: --color and --no-color cannot be used together
 
-Usage: quiver-rs repl [OPTIONS]
+Usage: ruiver repl [OPTIONS]
 
 For more information, try '--help'.
 ```

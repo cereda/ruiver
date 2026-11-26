@@ -13,7 +13,7 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 
 ### Added
 
-- The **`quiver-rs` library**, a Rust rewrite of the Quiver interpreter. The lexer, the
+- The **`ruiver` library**, a Rust rewrite of the Quiver interpreter. The lexer, the
   parser, the term-rewriting interpreter, the program loader, the interactive session and
   the command-line interface are all public modules of the library, and the command-line
   tool is a thin shell over them. The release mirrors the `3.0.1` release of the reference

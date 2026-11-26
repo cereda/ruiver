@@ -1,10 +1,12 @@
 # The reference of the command line
 
-The tool is `quiver-rs`. It has three subcommands, and a bare invocation prints the
+The tool is `ruiver`. It has three subcommands, and a bare invocation prints the
 summary of the surface and ends successfully.
 
 ```text
-Usage: quiver-rs [OPTIONS] [COMMAND]
+Quiver: a term rewriting language for adaptive automata
+
+Usage: ruiver [OPTIONS] [COMMAND]
 
 Commands:
   run      Run a Quiver program over an input
@@ -27,7 +29,7 @@ The `--generate-completion` option writes the completion of the command line for
 on the standard output stream:
 
 ```console
-$ quiver-rs --generate-completion zsh > ~/.zfunc/_quiver-rs
+$ ruiver --generate-completion zsh > ~/.zfunc/_ruiver
 ```
 
 The shells are the ones the tool knows: `bash`, `elvish`, `fish`, `powershell` and
@@ -40,14 +42,19 @@ completion of each of them is the one its own library writes.
 Runs a program over an input and reports the verdict of the run.
 
 ```text
-Usage: quiver-rs run --input <FILE> [SYMBOL]... [OPTIONS]
+Run a Quiver program over an input
+
+Usage: ruiver run [OPTIONS] --input <FILE> [SYMBOL]...
+
+Arguments:
+  [SYMBOL]...  One symbol of the input per argument
 
 Options:
-  -i, --input <FILE>     The Quiver source file to run
-      --trace            Print the rule-firing trace to stderr
-      --nondet           Non-deterministic recognition (NFA-style, any path accepts)
-      --max-steps <N>    The maximum number of steps before the run aborts [default: 10000]
-  -h, --help             Print help
+  -i, --input <FILE>   The Quiver source file to run
+      --trace          Print the rule-firing trace to stderr
+      --nondet         Non-deterministic recognition (NFA-style, any path accepts)
+      --max-steps <N>  The maximum number of steps before the run aborts [default: 10000]
+  -h, --help           Print help
 ```
 
 The command prints `true` on the standard output when the input is recognized and
@@ -63,7 +70,7 @@ command line override the input the program declares in its header, and the run 
 when neither gives one:
 
 ```console
-$ quiver-rs run -i program.quiver
+$ ruiver run -i program.quiver
 error: the program declares no input; give one on the command line
 ```
 
@@ -71,7 +78,7 @@ The empty argument denotes the empty input, and it cannot be combined with other
 symbols:
 
 ```console
-$ quiver-rs run -i program.quiver "" a
+$ ruiver run -i program.quiver "" a
 error: the empty argument denotes the empty input and cannot be combined with other symbols
 ```
 
@@ -108,7 +115,7 @@ with `error: `, and the command ends with the status `1`.
 Summarizes a program without running it.
 
 ```text
-Usage: quiver-rs inspect --input <FILE>
+Usage: ruiver inspect --input <FILE>
 
 Options:
   -i, --input <FILE>  The Quiver source file to summarize
@@ -125,7 +132,7 @@ surfaces cannot disagree about the program they read.
 Starts the interactive session.
 
 ```text
-Usage: quiver-rs repl [OPTIONS]
+Usage: ruiver repl [OPTIONS]
 
 Options:
       --no-history      Keep no history of the session on disk
@@ -141,10 +148,10 @@ The two choices of the colours contradict each other, and a command line that ta
 is a mistake of the user:
 
 ```console
-$ quiver-rs repl --color --no-color
+$ ruiver repl --color --no-color
 error: --color and --no-color cannot be used together
 
-Usage: quiver-rs repl [OPTIONS]
+Usage: ruiver repl [OPTIONS]
 
 For more information, try '--help'.
 ```
@@ -182,7 +189,7 @@ commands of the debug mode alone:
 | `:help` | Show the help of the debug mode. |
 
 ```console
-$ quiver-rs repl --load abn.quiver
+$ ruiver repl --load abn.quiver
 Quiver REPL: a term rewriting language for adaptive automata
 Type :help for commands, :quit to exit.
 

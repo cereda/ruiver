@@ -78,7 +78,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let session = QuiverSession::new();
     /// assert!(session.program.is_none());
@@ -203,7 +203,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut session = QuiverSession::new();
     /// session.set_trace(true);
@@ -223,7 +223,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut session = QuiverSession::new();
     /// session.set_nondet(true);
@@ -243,7 +243,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut session = QuiverSession::new();
     /// session.reset();
@@ -273,7 +273,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let session = QuiverSession::new();
     /// assert!(session.symbols().is_empty());
@@ -287,7 +287,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let session = QuiverSession::new();
     /// assert!(!session.debugging());
@@ -308,7 +308,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut session = QuiverSession::new();
     /// // The session holds no program, and the debug mode needs one.
@@ -439,7 +439,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut session = QuiverSession::new();
     /// assert_eq!(session.recognize(Some("a"))[0].text, "no automaton/strategy loaded; use :load <file.quiver> first");
@@ -559,7 +559,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let mut session = QuiverSession::new();
     /// assert_eq!(session.step("a")[0].text, "no automaton/strategy loaded; use :load <file.quiver> first");
@@ -581,7 +581,7 @@ impl QuiverSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::session::QuiverSession;
+    /// use ruiver::session::QuiverSession;
     ///
     /// let session = QuiverSession::new();
     /// assert_eq!(session.rules_report()[0].text, "(no rules loaded)");
@@ -616,9 +616,9 @@ impl ProgramSummary {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::interpreter::Recognizer;
-/// use quiver_rs::model::Automaton;
-/// use quiver_rs::session::DebugSession;
+/// use ruiver::interpreter::Recognizer;
+/// use ruiver::model::Automaton;
+/// use ruiver::session::DebugSession;
 ///
 /// let mut debug = DebugSession::new(Recognizer::new(Automaton::new("q0"), None, false, 100, None));
 /// debug.recognizer.input = vec!["a".to_string()];
@@ -635,9 +635,9 @@ impl DebugSession {
     /// # Examples
     ///
     /// ```
-    /// use quiver_rs::interpreter::Recognizer;
-    /// use quiver_rs::model::Automaton;
-    /// use quiver_rs::session::DebugSession;
+    /// use ruiver::interpreter::Recognizer;
+    /// use ruiver::model::Automaton;
+    /// use ruiver::session::DebugSession;
     ///
     /// let debug = DebugSession::new(Recognizer::new(Automaton::new("q0"), None, false, 100, None));
     /// assert_eq!(debug.recognizer.state, "q0");
@@ -763,7 +763,7 @@ impl DebugSession {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::session::result_line;
+/// use ruiver::session::result_line;
 ///
 /// assert_eq!(result_line("done".to_string(), true).text, "done");
 /// ```
@@ -797,7 +797,7 @@ fn show(result: Option<bool>) -> String {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::session::verdict;
+/// use ruiver::session::verdict;
 ///
 /// assert_eq!(verdict(true).text, "true");
 /// assert_eq!(verdict(false).text, "false");
@@ -832,7 +832,7 @@ pub fn verdict(result: bool) -> ReportLine {
 /// # Examples
 ///
 /// ```
-/// use quiver_rs::session::tokenize_input;
+/// use ruiver::session::tokenize_input;
 ///
 /// assert_eq!(tokenize_input("a, b").unwrap(), vec!["a".to_string(), "b".to_string()]);
 /// assert_eq!(tokenize_input("\"a b\"").unwrap(), vec!["a b".to_string()]);

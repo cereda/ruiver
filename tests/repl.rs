@@ -10,14 +10,14 @@
 mod common;
 
 use common::program;
-use quiver_rs::repl::{
+use ruiver::repl::{
     DEBUG_COMMANDS, QuiverRepl, REPL_COMMANDS, ReplResult, command_argument_of, command_name_of,
     debug_help, find_command, repl_help,
 };
-use quiver_rs::session::QuiverSession;
+use ruiver::session::QuiverSession;
 
 /// The lines of a report, as a single string.
-fn text_of(lines: &[quiver_rs::colour::ReportLine]) -> String {
+fn text_of(lines: &[ruiver::colour::ReportLine]) -> String {
     lines
         .iter()
         .map(|line| line.text.as_str())

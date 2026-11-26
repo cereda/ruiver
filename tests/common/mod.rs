@@ -75,11 +75,11 @@ pub fn run_with(path: &Path, input: &str, nondet: bool) -> Result<bool, String> 
     } else {
         Some(symbols.as_slice())
     };
-    quiver_rs::program::run_quiver(
+    ruiver::program::run_quiver(
         &source,
         input,
         false,
-        quiver_rs::model::DEFAULT_MAX_STEPS,
+        ruiver::model::DEFAULT_MAX_STEPS,
         &base,
         Some(&path.to_string_lossy()),
         nondet,

@@ -111,7 +111,7 @@ fn program_path(name: &str) -> String {
 /// keeps no history on disk: the transcript is the transcript of the session,
 /// and nothing else.
 fn transcript_of(scenario: &Scenario) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_quiver-rs"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ruiver"));
     command.arg("repl").arg("--no-history");
     if let Some(program) = &scenario.program {
         command.arg("--load").arg(program_path(program));

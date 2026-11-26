@@ -11,8 +11,8 @@
 mod common;
 
 use common::{program, source_of, symbols};
-use quiver_rs::error::RuntimeError;
-use quiver_rs::program::run_quiver;
+use ruiver::error::RuntimeError;
+use ruiver::program::run_quiver;
 
 /// Runs a program over an input and returns the failure of the run.
 fn failure_of(name: &str, input: &str, max_steps: u64, nondet: bool) -> RuntimeError {

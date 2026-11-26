@@ -1,4 +1,4 @@
-# quiver-rs
+# Ruiver
 
 A Rust rewrite of **Quiver**, a term-rewriting language for adaptive automata.
 
@@ -21,7 +21,7 @@ beside it, outside the repository, and is never committed here.
 cargo build --release
 ```
 
-The command produces a self-contained binary at `target/release/quiver-rs`. It needs no
+The command produces a self-contained binary at `target/release/ruiver`. It needs no
 runtime: there is no virtual machine and no garbage collector between a program and its
 execution.
 
@@ -32,7 +32,7 @@ The tool has three subcommands.
 ### `run`: run a program over an input
 
 ```bash
-quiver-rs run -i program.quiver a a b b
+ruiver run -i program.quiver a a b b
 ```
 
 The command prints `true` when the input is recognized and `false` otherwise. Every
@@ -54,13 +54,13 @@ for byte.
 `--` ends the option parsing, so a symbol that starts with a hyphen is read as a symbol:
 
 ```bash
-quiver-rs run -i program.quiver -- -not-a-symbol
+ruiver run -i program.quiver -- -not-a-symbol
 ```
 
 ### `inspect`: summarize a program
 
 ```bash
-quiver-rs inspect -i program.quiver
+ruiver inspect -i program.quiver
 ```
 
 The command runs nothing. It reports the facts of the header of the automaton, the
@@ -70,7 +70,7 @@ strategy.
 ### `repl`: start the interactive session
 
 ```bash
-quiver-rs repl --load program.quiver
+ruiver repl --load program.quiver
 ```
 
 The session reads the commands it recognizes, one per line:
@@ -118,7 +118,7 @@ The session has a few options of its own:
 The tool writes the completion of its own command line for the shells it knows:
 
 ```bash
-quiver-rs --generate-completion zsh > ~/.zfunc/_quiver-rs
+ruiver --generate-completion zsh > ~/.zfunc/_ruiver
 ```
 
 The shells are `bash`, `elvish`, `fish`, `powershell` and `zsh`.
@@ -129,7 +129,7 @@ The crate exposes the whole pipeline, so a program can be parsed, inspected and 
 without the command line.
 
 ```rust
-use quiver_rs::program::{load_body, run_quiver};
+use ruiver::program::{load_body, run_quiver};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let source = std::fs::read_to_string("program.quiver")?;
@@ -169,7 +169,7 @@ The modules of the library are:
 ## Repository layout
 
 ```text
-quiver-rs/
+ruiver/
 ├── Cargo.toml          the manifest of the crate
 ├── CHANGELOG.md        the changes of every release
 ├── BENCHMARK.md        the measurements against the Kotlin/JVM implementation

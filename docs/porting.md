@@ -67,7 +67,7 @@ The reference implementation refuses two constructs where they may not appear, a
 | Feature | Reference implementation | Here |
 |---|---|---|
 | Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, without `:debug` |
-| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | absent |
+| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the session and the recognizer are here, the commands are not |
 | Prompt | `quiver> ` and `quiver-debug> ` | absent |
 | Banner | three lines, suppressible with `--no-banner` | two lines, not suppressible |
 | Completion | four lanes: commands, arguments, files and symbols | a stub |
@@ -133,6 +133,14 @@ false
 
 The distinction the reference implementation draws is between a rule that does not match
 and a rule that fails, and this implementation has to draw it as well.
+
+**Closed.** The matcher tells the two apart: a rule that does not match leaves the
+subject alone, and a rule that fails stops the run with the failure of the reference
+implementation, whose wording is the wording of the type error of the interpreter:
+
+```text
+error: line 0:col 0: Expected a integer value, got symbol
+```
 
 ### The cycle of the internal transitions is reported from another state
 
@@ -202,6 +210,31 @@ loaded, and consults it on every step. This implementation rebuilds it on every 
 which costs one pass over the rules per step and shows up in the runs that take many
 steps.
 
+**Closed.** The index is built once, when the program is loaded, and when the strategy
+of the session is changed, and every step of a run consults it. The index is an
+argument of the step, so the interpreter does not build it at all: a caller that has
+no index consults every rule of the strategy, the way the reference implementation
+does when it is given none.
+
+### The automaton of the session was restored before every recognition
+
+The reference implementation keeps one automaton for the program the session holds, and
+the rules that fire rewrite it in place. The second input of a session is therefore
+recognized against the automaton the first input left behind, and not against the
+automaton the program declares. Reloading the program with `:load` is what restores it.
+
+This implementation copied the automaton of the program before every recognition, and
+the session therefore started every run from the automaton as the program declares it.
+
+**Closed.** The recognition rewrites the automaton it is given, the session keeps the
+automaton of the program between the recognitions, and a load rebuilds it from the
+file. The non-deterministic recognition is the exception on both sides: every path
+works on a copy, and the automaton of the program is left untouched.
+
+The interactive debug session shares the automaton with the program, the way the
+reference implementation does, and the program keeps the mutations when the debug
+session ends.
+
 ## The plan to close the gaps
 
 The work is split into the following changes, and every change is a branch of its own:
@@ -211,7 +244,8 @@ The work is split into the following changes, and every change is a branch of it
 2. ~~The shared program model: the summaries and the reports move to `program.rs`, so the
    interactive session and the `inspect` command report the same facts.~~
    **Done.**
-3. The step-by-step recognizer and the debug session.
+3. ~~The step-by-step recognizer and the debug session.~~
+   **Done.**
 4. The parity of the session: the symbols of the program, the cached rule index, the
    lexer-driven tokenization of the inputs and the debug session.
 5. The commands of the interactive session, with their aliases, their arguments and the
@@ -227,7 +261,9 @@ The differences above are closed by the following changes, one per difference:
 |---|---|
 | The restricted terms are not checked | The `check_program` of the parser checks the reserved word `epsilon` and the generator `fresh-state()`. |
 | The failures of the loader lose their position | The failures keep their line and column on the way from the loader to the command line. |
-| The failures of a rule are swallowed | The matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
+| The failures of a rule are swallowed | **Closed:** the matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
 | The cycle is reported from another state | **Closed:** the states are explored in the order they are discovered. |
 | The closure is not told apart from the fuel | The closure reports its own failure, with the number of the internal steps it took. |
 | A state named `epsilon` is refused | The mapping of the header accepts the reserved word where a state name is expected. |
+| The rule index is rebuilt on every step | **Closed:** the index is built once, when the program is loaded. |
+| The automaton of the session was restored before every recognition | **Closed:** the recognition rewrites the automaton of the program, and the session keeps it between the recognitions. |

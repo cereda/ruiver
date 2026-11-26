@@ -37,6 +37,10 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   rules the run consults and the top-level rules it does not consult.
 - The **report of the rules** of the interactive session: it names the rules the active
   strategy fires, the rules the strategy does not consult, and the strategy itself.
+- The **step-by-step recognizer**, which holds the state of a run and consumes one symbol
+  of the input at a time, for the interactive debug mode.
+- The **debug session**, which drives the recognizer: it steps one symbol at a time, it
+  reports the state of the automaton, and it runs the rest of the input in one go.
 
 ### Changed
 
@@ -51,6 +55,16 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   are run as tests of the suite.
 - The **build gates** of the project are strict: the code is formatted with `rustfmt`,
   and `cargo clippy --all-targets -- -D warnings` is clean.
+- The **index of the rules** is built once, when the program is loaded, and every step of
+  a run consults it: the rules whose pattern may not match the subject are not tried.
+- The **failures of the rules** reach the command line: a rule that fails while it fires
+  stops the run, and is not mistaken for a rule that does not match.
+- The **wording of the type errors** is the wording of the reference implementation:
+  `Expected a integer value, got symbol`.
+- The **automaton of the interactive session** is the one the program declares, and the
+  recognition rewrites it: the second input of a session is recognized against the
+  automaton the first input left behind, and reloading the program restores it. The
+  non-deterministic recognition is the exception, and it leaves the automaton untouched.
 
 ## [3.0.1] - 2026-11-17
 

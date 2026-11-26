@@ -13,7 +13,9 @@
 
 use crate::colour::ReportLine;
 use crate::error::{QuiverError, RuntimeError};
-use crate::interpreter::{check_epsilon_cycles, expr_to_string, recognize, recognize_nondet};
+use crate::interpreter::{
+    build_rule_index, check_epsilon_cycles, expr_to_string, recognize, recognize_nondet,
+};
 use crate::model::*;
 use crate::parser::{Decl, parse_source};
 use std::collections::BTreeMap;
@@ -764,7 +766,7 @@ pub fn run_quiver(
     source_path: Option<&str>,
     nondet: bool,
 ) -> Result<bool, RuntimeError> {
-    let body = load_body(source, base_dir, source_path)
+    let mut body = load_body(source, base_dir, source_path)
         .map_err(|e| RuntimeError::quiver(0, 0, e.message))?;
     let symbols: Vec<String> = match input {
         Some(s) => s.to_vec(),
@@ -783,9 +785,28 @@ pub fn run_quiver(
         },
     };
     let strategy = Some(&body.active_strategy);
+    // The index of the rules is built once, and every step of the run consults
+    // it: the rules whose pattern may not match the subject are not tried.
+    let index = build_rule_index(body.active_strategy.rules.clone());
     if nondet {
-        recognize_nondet(&symbols, &body.automaton, strategy, trace, max_steps)
+        recognize_nondet(
+            &symbols,
+            &body.automaton,
+            strategy,
+            trace,
+            max_steps,
+            Some(&index),
+        )
     } else {
-        recognize(&symbols, &body.automaton, strategy, trace, max_steps)
+        // The run rewrites the automaton of the program: the body is thrown
+        // away when the run ends, and the mutations are of no consequence.
+        recognize(
+            &symbols,
+            &mut body.automaton,
+            strategy,
+            trace,
+            max_steps,
+            Some(&index),
+        )
     }
 }

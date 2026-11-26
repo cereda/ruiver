@@ -295,6 +295,20 @@ the input one symbol at a time, taking the internal transitions again after ever
 symbol. The input is recognized when it is fully consumed and the automaton rests in an
 accepting state.
 
+### The automaton of the session
+
+The rules that fire rewrite the automaton of the run, and the interactive session keeps
+the result: a program whose rules change the automaton therefore behaves differently on
+the second input it is given than on the first. The inserted transitions stay inserted,
+the removed ones stay removed, and the counters carry over.
+
+Reloading the program with `:load` restores the automaton as the program declares it,
+and so does the `:reset` command, which forgets the program altogether.
+
+The non-deterministic recognition is the exception: every path works on a copy of the
+automaton, so the automaton of the session is left untouched and the second input
+behaves like the first.
+
 ### The non-deterministic recognition
 
 With `--nondet`, every transition that matches the symbol is followed, and the input is

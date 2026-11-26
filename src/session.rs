@@ -8,6 +8,8 @@
 //! that it may be tested on its own.
 
 use crate::colour::{LineKind, ReportLine};
+use crate::error::RuntimeError;
+use crate::interpreter::{Recognizer, RuleIndex, build_rule_index};
 use crate::model::*;
 use crate::program::{ProgramSummary, load_program, load_report, rules_report};
 
@@ -30,6 +32,17 @@ pub struct QuiverSession {
 
     /// Maximum number of steps.
     pub max_steps: u64,
+
+    /// The index of the rules of the active strategy, by the head key of their
+    /// patterns.
+    ///
+    /// The index is built when the program is loaded, and when the strategy is
+    /// changed, and it is what every step of a run consults: the rules whose
+    /// pattern may not match the subject are not tried.
+    pub rule_index: Option<RuleIndex>,
+
+    /// The debug session, while one is running.
+    pub debug: Option<DebugSession>,
 }
 
 impl QuiverSession {
@@ -50,6 +63,8 @@ impl QuiverSession {
             trace: false,
             nondet: false,
             max_steps: crate::model::DEFAULT_MAX_STEPS,
+            rule_index: None,
+            debug: None,
         }
     }
 
@@ -57,6 +72,10 @@ impl QuiverSession {
     ///
     /// The load either succeeds and replaces the state of the session, or it
     /// fails and leaves the previous state untouched.
+    ///
+    /// A load restores the automaton as the program declares it: the
+    /// mutations the recognitions and the debug sessions made on it are gone
+    /// with the program they belonged to.
     pub fn load(&mut self, path: &str) -> Vec<ReportLine> {
         match load_program(path) {
             Err(failure) => vec![ReportLine::with_kind(
@@ -66,16 +85,31 @@ impl QuiverSession {
             Ok(summary) => {
                 self.program = Some(summary.clone());
                 self.chosen = None;
+                // A load ends the debug session: the automaton it holds belongs
+                // to the program that is being replaced.
+                self.debug = None;
+                // The index covers the rules of the active strategy: a program
+                // that selects a named strategy runs that strategy's rules, and
+                // not the top-level ones.
+                self.rule_index = Some(build_rule_index(summary.active_strategy.rules.clone()));
                 load_report(&summary)
             }
         }
     }
 
     /// The summary of the state of the session.
+    ///
+    /// The summary carries the automaton the session runs against: the one of
+    /// the program, and the one the debug session holds while a debug session
+    /// runs.
     pub fn summary(&self) -> Option<ProgramSummary> {
         self.program.as_ref().map(|p| {
             let active = self.chosen.as_ref().unwrap_or(&p.active_strategy).clone();
-            p.clone_with_strategy(active)
+            let mut summary = p.clone_with_strategy(active);
+            if let Some(debug) = self.debug.as_ref() {
+                summary.automaton = debug.recognizer.automaton.clone();
+            }
+            summary
         })
     }
 
@@ -115,9 +149,18 @@ impl QuiverSession {
             max_iterations: max_iter,
             rules,
         });
+        // The index must follow the strategy: it covers the rules the strategy
+        // fires, and not the ones of the strategy that was active before.
+        self.rule_index = Some(build_rule_index(
+            self.chosen
+                .as_ref()
+                .map(|s| s.rules.clone())
+                .unwrap_or_default(),
+        ));
         vec![ReportLine::new(format!(
-            "strategy set to {:?} (maxIterations={})",
-            kind, max_iter
+            "strategy set to {} (maxIterations={})",
+            kind.name(),
+            max_iter
         ))]
     }
 
@@ -175,25 +218,172 @@ impl QuiverSession {
     pub fn reset(&mut self) -> Vec<ReportLine> {
         self.program = None;
         self.chosen = None;
+        self.rule_index = None;
         self.trace = false;
         self.nondet = false;
+        self.debug = None;
         vec![ReportLine::new("reset")]
     }
 
-    /// Recognizes an input (None means use the program's declared input).
-    pub fn recognize(&self, input: Option<&str>) -> Vec<ReportLine> {
-        let prog = match self.summary() {
-            Some(p) => p,
-            None => {
-                return vec![ReportLine::with_kind(
-                    NO_PROGRAM.to_string(),
+    /// Whether the session is in the interactive debug mode.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let session = QuiverSession::new();
+    /// assert!(!session.debugging());
+    /// ```
+    pub fn debugging(&self) -> bool {
+        self.debug.is_some()
+    }
+
+    /// Starts an interactive debug session over an input.
+    ///
+    /// The debug mode steps a single path, so it always runs the deterministic
+    /// recognizer.
+    ///
+    /// The debug session works on the automaton of the program itself: the
+    /// rules that fire rewrite it, and the program keeps the result when the
+    /// debug session ends.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let mut session = QuiverSession::new();
+    /// // The session holds no program, and the debug mode needs one.
+    /// let lines = session.start_debug("a b");
+    /// assert_eq!(
+    ///     lines[0].text,
+    ///     "no automaton/strategy loaded; use :load <file.quiver> first"
+    /// );
+    /// ```
+    pub fn start_debug(&mut self, input: &str) -> Vec<ReportLine> {
+        if self.program.is_none() {
+            return vec![ReportLine::with_kind(
+                NO_PROGRAM.to_string(),
+                LineKind::Failure,
+            )];
+        }
+        let symbols = tokenize_input(input);
+        let strategy = self.active_strategy();
+        let trace = self.trace;
+        let max_steps = self.max_steps;
+        let rule_index = self.rule_index.clone();
+        // The automaton of the program moves into the debug session: the rules
+        // that fire rewrite it, and the program takes it back when the debug
+        // session ends.
+        let automaton = self
+            .program
+            .as_mut()
+            .map(|p| std::mem::take(&mut p.automaton))
+            .unwrap_or_default();
+        let mut recognizer =
+            Recognizer::new(automaton, Some(strategy), trace, max_steps, rule_index);
+        recognizer.input = symbols.clone();
+        let state = recognizer.state.clone();
+        let position = recognizer.position;
+        self.debug = Some(DebugSession::new(recognizer));
+        vec![
+            ReportLine::new(format!(
+                "debug mode started for {} symbol(s)",
+                symbols.len()
+            )),
+            ReportLine::new(format!("state={} position={}", state, position)),
+        ]
+    }
+
+    /// Steps the debug session one symbol at a time.
+    ///
+    /// The method reports no line at all when no debug session is running.
+    pub fn debug_step(&mut self) -> Vec<ReportLine> {
+        match self.debug.as_mut() {
+            None => Vec::new(),
+            Some(debug) => match debug.step() {
+                Ok(lines) => lines,
+                Err(e) => vec![ReportLine::with_kind(
+                    format!("error: {}", e),
                     LineKind::Failure,
-                )];
-            }
+                )],
+            },
+        }
+    }
+
+    /// Reports the state of the debug session and of the automaton.
+    ///
+    /// The method reports no line at all when no debug session is running.
+    pub fn debug_inspect(&self) -> Vec<ReportLine> {
+        match self.debug.as_ref() {
+            None => Vec::new(),
+            Some(debug) => debug.inspect(),
+        }
+    }
+
+    /// Runs the debug session to completion, and leaves the debug mode.
+    ///
+    /// The method reports no line at all when no debug session is running.
+    pub fn debug_continue(&mut self) -> Vec<ReportLine> {
+        let mut debug = match self.debug.take() {
+            None => return Vec::new(),
+            Some(debug) => debug,
         };
+        let outcome = debug.continue_to_end();
+        // The automaton goes back to the program, with the mutations the debug
+        // session made on it.
+        if let Some(program) = self.program.as_mut() {
+            program.automaton = debug.recognizer.automaton;
+        }
+        match outcome {
+            Ok(lines) => lines,
+            Err(e) => vec![ReportLine::with_kind(
+                format!("error: {}", e),
+                LineKind::Failure,
+            )],
+        }
+    }
+
+    /// Leaves the interactive debug session.
+    ///
+    /// The automaton of the program keeps the mutations the debug session made
+    /// on it: only a reload of the program restores it.
+    pub fn leave_debug(&mut self) -> Vec<ReportLine> {
+        self.release_debug_automaton();
+        vec![ReportLine::new("leaving debug mode")]
+    }
+
+    /// Recognizes an input (None means use the program's declared input).
+    ///
+    /// The recognition rewrites the automaton of the program: the rules that
+    /// fire insert and remove transitions on it, and the session keeps the
+    /// result. A program whose rules change the automaton therefore behaves
+    /// differently on the second input it is given than on the first; reloading
+    /// the program is what restores the automaton as the program declares it.
+    ///
+    /// The non-deterministic recognition is the exception: every path works on
+    /// a copy of the automaton, and the automaton of the program is left
+    /// untouched.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let mut session = QuiverSession::new();
+    /// assert_eq!(session.recognize(Some("a"))[0].text, "no automaton/strategy loaded; use :load <file.quiver> first");
+    /// ```
+    pub fn recognize(&mut self, input: Option<&str>) -> Vec<ReportLine> {
+        if self.program.is_none() {
+            return vec![ReportLine::with_kind(
+                NO_PROGRAM.to_string(),
+                LineKind::Failure,
+            )];
+        }
         let symbols = match input {
             Some(line) => tokenize_input(line),
-            None => match prog.header.input.clone() {
+            None => match self.program.as_ref().and_then(|p| p.header.input.clone()) {
                 Some(s) => s,
                 None => {
                     return vec![ReportLine::with_kind(
@@ -203,22 +393,42 @@ impl QuiverSession {
                 }
             },
         };
-        let result = if self.nondet {
-            crate::interpreter::recognize_nondet(
-                &symbols,
-                &prog.automaton,
-                Some(&prog.active_strategy),
-                self.trace,
-                self.max_steps,
-            )
-        } else {
-            crate::interpreter::recognize(
-                &symbols,
-                &prog.automaton,
-                Some(&prog.active_strategy),
-                self.trace,
-                self.max_steps,
-            )
+        // The strategy is copied out of the program, so that the automaton may
+        // be borrowed mutably while the strategy is consulted.
+        let strategy = self.active_strategy();
+        let trace = self.trace;
+        let max_steps = self.max_steps;
+        let nondet = self.nondet;
+        let rule_index = self.rule_index.as_ref();
+        // The automaton is the one of the program, and the one the debug
+        // session holds while a debug session runs.
+        let automaton = match self.debug.as_mut() {
+            Some(debug) => Some(&mut debug.recognizer.automaton),
+            None => self.program.as_mut().map(|p| &mut p.automaton),
+        };
+        let result = match automaton {
+            None => Err(RuntimeError::quiver(0, 0, NO_PROGRAM)),
+            Some(automaton) => {
+                if nondet {
+                    crate::interpreter::recognize_nondet(
+                        &symbols,
+                        automaton,
+                        Some(&strategy),
+                        trace,
+                        max_steps,
+                        rule_index,
+                    )
+                } else {
+                    crate::interpreter::recognize(
+                        &symbols,
+                        automaton,
+                        Some(&strategy),
+                        trace,
+                        max_steps,
+                        rule_index,
+                    )
+                }
+            }
         };
         match result {
             Ok(r) => vec![verdict(r)],
@@ -226,6 +436,30 @@ impl QuiverSession {
                 format!("error: {}", e),
                 LineKind::Failure,
             )],
+        }
+    }
+
+    /// The strategy the session runs.
+    ///
+    /// The strategy is the one the user chose, and the one of the program when
+    /// the user chose none.
+    fn active_strategy(&self) -> Strategy {
+        let program = self.program.as_ref().expect("the session holds a program");
+        self.chosen
+            .clone()
+            .unwrap_or_else(|| program.active_strategy.clone())
+    }
+
+    /// Gives the automaton of the debug session back to the program.
+    ///
+    /// The method is how the mutations the debug session made survive the end
+    /// of the debug session: the program keeps the automaton as the debug
+    /// session left it.
+    fn release_debug_automaton(&mut self) {
+        if let Some(debug) = self.debug.take()
+            && let Some(program) = self.program.as_mut()
+        {
+            program.automaton = debug.recognizer.automaton;
         }
     }
 
@@ -260,6 +494,189 @@ impl ProgramSummary {
             active_strategy: active,
             ..self.clone()
         }
+    }
+}
+
+/// The interactive debug session: the step-by-step walk over an input.
+///
+/// The debug session drives a [`Recognizer`]: it steps one symbol of the input
+/// at a time, it reports the state of the automaton, and it can run the rest
+/// of the input in one go.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::Recognizer;
+/// use quiver_rs::model::Automaton;
+/// use quiver_rs::session::DebugSession;
+///
+/// let mut debug = DebugSession::new(Recognizer::new(Automaton::new("q0"), None, false, 100, None));
+/// debug.recognizer.input = vec!["a".to_string()];
+/// assert!(debug.step().unwrap()[0].text.starts_with("step position="));
+/// ```
+pub struct DebugSession {
+    /// The recognizer the session drives.
+    pub recognizer: Recognizer,
+}
+
+impl DebugSession {
+    /// Builds a debug session over a recognizer.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::interpreter::Recognizer;
+    /// use quiver_rs::model::Automaton;
+    /// use quiver_rs::session::DebugSession;
+    ///
+    /// let debug = DebugSession::new(Recognizer::new(Automaton::new("q0"), None, false, 100, None));
+    /// assert_eq!(debug.recognizer.state, "q0");
+    /// ```
+    pub fn new(recognizer: Recognizer) -> Self {
+        DebugSession { recognizer }
+    }
+
+    /// Steps one symbol of the input.
+    ///
+    /// The lines report the position and the state the recognizer rests in, the
+    /// state the transition leads to, and the rejection when there is no
+    /// transition for the symbol.
+    ///
+    /// # Errors
+    ///
+    /// The method fails when the fuel is exhausted, or when a rule that fires
+    /// fails while it computes a value.
+    pub fn step(&mut self) -> Result<Vec<ReportLine>, RuntimeError> {
+        if self.recognizer.finished {
+            return Ok(vec![result_line(
+                format!("debug finished; result={}", show(self.recognizer.result)),
+                self.recognizer.result == Some(true),
+            )]);
+        }
+        let outcome = self.recognizer.step()?;
+        match outcome {
+            None => Ok(vec![result_line(
+                format!("no more input; result={}", show(self.recognizer.result)),
+                self.recognizer.result == Some(true),
+            )]),
+            Some(r) => {
+                let mut lines = vec![ReportLine::new(format!(
+                    "step position={}: state={}",
+                    self.recognizer.position, self.recognizer.state
+                ))];
+                lines.push(ReportLine::new(format!(
+                    "  transition fired: {}",
+                    r.next_state
+                        .clone()
+                        .unwrap_or_else(|| "none (rejected)".to_string())
+                )));
+                if r.next_state.is_none() {
+                    lines.push(ReportLine::with_kind(
+                        "  result: false (no transition for current symbol)".to_string(),
+                        LineKind::Rejected,
+                    ));
+                }
+                Ok(lines)
+            }
+        }
+    }
+
+    /// Reports the state of the recognizer and of the automaton.
+    ///
+    /// The report names the input, the position in it, the state the recognizer
+    /// rests in, whether the recognition is finished, its result, and the
+    /// transitions of the automaton as they are at that moment.
+    pub fn inspect(&self) -> Vec<ReportLine> {
+        let rec = &self.recognizer;
+        let mut lines = vec![ReportLine::new(format!("input: {}", rec.input.join(", ")))];
+        lines.push(ReportLine::new(format!(
+            "position: {} / {}",
+            rec.position,
+            rec.input.len()
+        )));
+        lines.push(ReportLine::new(format!("state: {}", rec.state)));
+        lines.push(ReportLine::new(format!("finished: {}", rec.finished)));
+        lines.push(ReportLine::new(format!("result: {}", show(rec.result))));
+        let mut states: Vec<&String> = rec.automaton.states.iter().collect();
+        states.sort();
+        lines.push(ReportLine::new(format!(
+            "automaton states: {}",
+            states
+                .iter()
+                .map(|s| s.as_str())
+                .collect::<Vec<&str>>()
+                .join(",")
+        )));
+        let mut accepting: Vec<&String> = rec.automaton.accepting.iter().collect();
+        accepting.sort();
+        lines.push(ReportLine::new(format!(
+            "accepting: {}",
+            accepting
+                .iter()
+                .map(|s| s.as_str())
+                .collect::<Vec<&str>>()
+                .join(",")
+        )));
+        lines.push(ReportLine::new(format!(
+            "transitions ({}):",
+            rec.automaton.transitions.len()
+        )));
+        for t in &rec.automaton.transitions {
+            lines.push(ReportLine::new(format!(
+                "  ({}, {}) -> ({}, {})",
+                t.from,
+                t.label.render(),
+                t.to,
+                crate::model::value_to_string(&t.value)
+            )));
+        }
+        lines
+    }
+
+    /// Runs the recognition to completion.
+    ///
+    /// # Errors
+    ///
+    /// The method fails when the fuel is exhausted, or when a rule that fires
+    /// fails while it computes a value.
+    pub fn continue_to_end(&mut self) -> Result<Vec<ReportLine>, RuntimeError> {
+        let result = self.recognizer.run_to_completion()?;
+        Ok(vec![result_line(
+            format!("run to completion: result={}", result),
+            result,
+        )])
+    }
+}
+
+/// The line that reports a result the debug mode reached.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::session::result_line;
+///
+/// assert_eq!(result_line("done".to_string(), true).text, "done");
+/// ```
+pub fn result_line(text: String, result: bool) -> ReportLine {
+    ReportLine::with_kind(
+        text,
+        if result {
+            LineKind::Recognized
+        } else {
+            LineKind::Rejected
+        },
+    )
+}
+
+/// The rendering of a result that may not be known yet.
+///
+/// The result of a recognition is `None` while the recognition runs, and the
+/// report of the debug mode shows it as `null`, the way the reference
+/// implementation does.
+fn show(result: Option<bool>) -> String {
+    match result {
+        None => "null".to_string(),
+        Some(r) => r.to_string(),
     }
 }
 

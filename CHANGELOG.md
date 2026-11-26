@@ -9,12 +9,17 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-11-26
+
 ### Added
 
 - The **`quiver-rs` library**, a Rust rewrite of the Quiver interpreter. The lexer, the
   parser, the term-rewriting interpreter, the program loader, the interactive session and
   the command-line interface are all public modules of the library, and the command-line
-  tool is a thin shell over them.
+  tool is a thin shell over them. The release mirrors the `3.0.1` release of the reference
+  implementation: the language, the command line and the interactive session behave the
+  same way, and the outputs of the two implementations agree on every program of the
+  suite of the reference implementation.
 - The **`run` command**, which runs a program over an input and reports `true` or `false`
   on the standard output. The symbols of the command line override the input the program
   declares in its header, and the `--trace`, `--nondet` and `--max-steps` options control
@@ -132,16 +137,3 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   run is painted in green or in red, and the failure of a run is painted in bold red,
   when the process has a console. The output that is piped is never painted.
 
-## [3.0.1] - 2026-11-17
-
-### Added
-
-- The first release of the Rust port, which mirrors the `3.0.1` release of the reference
-  implementation: the language, the command line and the interactive session behave the
-  same way, and the outputs of the two implementations agree on every example program.
-
-### Changed
-
-- The **interactive session** reads its lines from the standard input, prints the prompt
-  of the session before every line it reads, and keeps its state in a session object that
-  knows nothing of the terminal.

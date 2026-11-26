@@ -16,9 +16,8 @@
 //! the highlighting and the history live in the terminal layer, and the facade
 //! is tested on its own.
 
-use crate::colour::{LineKind, Palette, ReportLine};
+use crate::colour::{LineKind, ReportLine};
 use crate::session::QuiverSession;
-use std::io::{BufRead, Write};
 
 /// The prompt of the interactive session.
 const PROMPT: &str = "quiver> ";
@@ -658,10 +657,9 @@ pub fn help_text(title: &str, commands: &[ReplCommandSpec]) -> Vec<ReportLine> {
 /// The program is loaded before the session reads its first line, and the report
 /// of the load is printed as the report of any other command.
 ///
-/// The loop prints the banner, the report of the program it loads, and the
-/// prompt of the session before every line it reads. The prompt is printed even
-/// when the input is piped, so that the transcript of a session that is piped
-/// is the transcript of the session, byte for byte.
+/// The loop itself lives in the terminal layer: the session reads the lines with
+/// the line editor when it runs on a terminal, and it reads them from the
+/// standard input when it does not.
 ///
 /// # Examples
 ///
@@ -672,38 +670,13 @@ pub fn help_text(title: &str, commands: &[ReplCommandSpec]) -> Vec<ReportLine> {
 /// ```
 pub fn run_repl_with_load(load: Option<&str>) {
     let mut repl = QuiverRepl::new(QuiverSession::new());
-    let palette = Palette::new(crate::colour::standard_output_paints());
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
-
-    for line in repl.banner() {
-        let _ = writeln!(out, "{}", palette.paint(&line));
-    }
-
+    let mut options = crate::terminal::ReplOptions {
+        state_home: std::env::var("XDG_STATE_HOME").ok(),
+        home: std::env::var("HOME").ok(),
+        ..Default::default()
+    };
     if let Some(path) = load {
-        for line in repl.session_mut().load(path) {
-            let _ = writeln!(out, "{}", palette.paint(&line));
-        }
+        options.opening = repl.session_mut().load(path);
     }
-    let _ = out.flush();
-
-    let stdin = std::io::stdin();
-    let mut input = stdin.lock().lines();
-    loop {
-        let _ = write!(out, "{}", palette.paint_prompt(repl.prompt()));
-        let _ = out.flush();
-        let line = match input.next() {
-            None => break,
-            Some(Err(_)) => break,
-            Some(Ok(line)) => line,
-        };
-        let result = repl.execute(&line);
-        for report in result.lines() {
-            let _ = writeln!(out, "{}", palette.paint(report));
-        }
-        let _ = out.flush();
-        if result.finished() {
-            break;
-        }
-    }
+    crate::terminal::run_repl_session(&mut repl, &options);
 }

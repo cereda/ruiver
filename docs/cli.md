@@ -169,6 +169,49 @@ A command that names no known command is reported as unknown, and the session go
 unknown command: :nonsense
 ```
 
+### The terminal
+
+When the session runs on a terminal, the lines are edited with a line editor, and the
+session offers the completion, the highlighting and the history of the reference
+implementation:
+
+| Feature | Effect |
+|---|---|
+| Line editing | The arrows move through the line and through the history, and the usual keys edit it. |
+| Completion | The tab key completes the line: the name of a command, the argument of a command, the name of a file or the symbols of the input. |
+| Highlighting | The line being edited is painted: the command, the comments, the strings, the keywords of the language and the numbers. |
+| History | The lines of the session are kept in a file, and the arrows walk through them. |
+
+The completion knows four lanes, and the line and the place of the cursor decide the
+lane: the name of a command when the line names no argument yet, the argument of a
+command when it takes one, the name of a file for `:load`, and the symbols of the input
+for the commands that recognize one and for the plain lines that are inputs themselves.
+
+The history is kept in a file, whose path follows the state directory of the XDG
+specification:
+
+```text
+$XDG_STATE_HOME/quiver/repl-history
+```
+
+With no state directory in the environment, the file is
+`$HOME/.local/state/quiver/repl-history`. The file holds one line per entry, and every
+entry is the time the line was entered, in milliseconds since the epoch, a colon and the
+line itself:
+
+```text
+1795699200105::help
+1795699200118::rules
+```
+
+The history refuses a line that repeats the last line it holds, a blank line and a line
+that begins with a space, and it keeps five thousand lines in memory and ten thousand in
+the file.
+
+A session that is piped is not a terminal: the lines are read as they are, and the prompt
+is printed before every one of them, so that a transcript of a session that is piped is a
+transcript of the session, byte for byte.
+
 ## The colours
 
 The output of the tool is painted when it goes to a terminal, and it is left alone when

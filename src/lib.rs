@@ -67,7 +67,9 @@
 //! | [`interpreter`] | The matcher, the evaluator, the recognizer, the fuel and the rule index. |
 //! | [`program`] | The loader, the reports and the top-level `run_quiver` entry point. |
 //! | [`session`] | The state of an interactive session, without a terminal. |
-//! | [`repl`] | The loop of the interactive session. |
+//! | [`repl`] | The commands of the interactive session and the facade that dispatches them. |
+//! | [`terminal`] | The line editor of the interactive session, with the adapters of the completion and of the highlighting. |
+//! | [`history`] | The history of the interactive session and the file it is kept in. |
 //! | [`colour`] | The colours of the output and the policy that decides whether they are painted. |
 //! | [`completion`] | The completion lanes of the interactive session. |
 //! | [`highlighting`] | The kinds of span the interactive session paints in the line being edited. |
@@ -84,6 +86,7 @@ pub mod colour;
 pub mod completion;
 pub mod error;
 pub mod highlighting;
+pub mod history;
 pub mod interpreter;
 pub mod lexer;
 pub mod model;
@@ -91,6 +94,7 @@ pub mod parser;
 pub mod program;
 pub mod repl;
 pub mod session;
+pub mod terminal;
 
 pub use error::*;
 pub use model::*;

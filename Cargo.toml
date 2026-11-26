@@ -20,3 +20,8 @@ num-traits = "0.2"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 clap = { version = "4", features = ["derive", "cargo"] }
+reedline = "0.53.0"
+nu-ansi-term = "0.50"
+
+[dev-dependencies]
+reedline = "0.53.0"

@@ -25,6 +25,47 @@ const HYPHENATED_KEYWORDS: &[&str] = &[
     FRESH_STATE_KEYWORD,
 ];
 
+/// The words the lexer reserves: the keywords of the language and the hyphenated
+/// primitives.
+///
+/// The highlighter of the interactive session paints the words of this list, so
+/// that the words it paints are the words the lexer reserves.
+///
+/// The reserved word `epsilon` is not one of them: it is a word of its own in
+/// the lexer, and the highlighter of the reference implementation does not paint
+/// it either.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::lexer::RESERVED_WORDS;
+///
+/// assert!(RESERVED_WORDS.contains(&"fn"));
+/// assert!(RESERVED_WORDS.contains(&"transitions-from"));
+/// ```
+pub const RESERVED_WORDS: &[&str] = &[
+    "$seq",
+    "fn",
+    "when",
+    "true",
+    "false",
+    "emit",
+    "include",
+    "each",
+    "size",
+    "set",
+    "union",
+    "intersection",
+    "difference",
+    "contains",
+    TRANSITIONS_FROM_KEYWORD,
+    TARGETS_FROM_KEYWORD,
+    SYMBOLS_FROM_KEYWORD,
+    IS_EMPTY_KEYWORD,
+    CLONE_AUTOMATON_KEYWORD,
+    FRESH_STATE_KEYWORD,
+];
+
 /// Declares the tokens of the language.
 ///
 /// Every token carries the line and the column it starts at, and the macro

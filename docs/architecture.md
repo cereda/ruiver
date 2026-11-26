@@ -137,7 +137,27 @@ environment variable `NO_COLOR` forbids them whenever it is present and not empt
 `completion` and `highlighting` own the policy of the interactive session: the lanes of
 the completion (the commands, the arguments they accept, the files they load and the
 symbols of the loaded automaton) and the kinds of span the line being edited is painted
-with (the command, the comment, the string, the keyword and the number).
+with (the command, the comment, the string, the keyword and the number). Both are pure
+functions over the text of the line and the place of the cursor, and the terminal layer
+turns their answers into the menu it shows and the colours it paints.
+
+### `history`: the lines of the session
+
+`history::QuiverHistory` is the history of the interactive session: the lines the
+session has read, and the file they are kept in. The policy of the history is the policy
+of the reference implementation: a line that repeats the last line is not added, a blank
+line is not added, and a line that begins with a space is not added. The file has the
+shape of the file of the reference implementation (the time the line was entered, a
+colon and the line), so that the two implementations share it.
+
+### `terminal`: the line editor
+
+`terminal::run_repl_session` is the loop of the interactive session. It runs the facade
+of `repl` over a terminal, with the line editor of `reedline`, and it adapts the policy
+of `completion` and of `highlighting` to the interfaces of the editor: the prompt, the
+highlighter and the completer. A session that is not a terminal (a pipe, or a file) is
+read line by line, and the prompt is printed before every line, so that a transcript of
+a session that is piped is a transcript of the session, byte for byte.
 
 ### `error`: the failures
 
@@ -160,6 +180,7 @@ not terminate and the absence of an input.
 | `QuiverCompletion.kt` | `completion.rs` | The lanes of the completion. |
 | `QuiverHighlighting.kt` | `highlighting.rs` | The spans of the line being edited. |
 | `QuiverCli.kt` | `cli.rs` | The command line. |
+| The history of JLine | `history.rs` | The policy of the history and the file it is kept in, in the shape of the file of the reference implementation. |
 
 ## The dependencies
 
@@ -173,9 +194,11 @@ The crate depends on a small number of libraries, and every one of them earns it
 | `thiserror` | The error enums: the failures of the parser and of the loader carry their position, and the failures of the interpreter carry their cause. |
 | `clap` | The command line: the subcommands, the options and the usage summaries. |
 | `reedline` | The line editor of the interactive session: the counterpart of JLine in the reference implementation. It offers the completion and the highlighting adapters and the persistent, file-backed history. |
-| `clap_complete` | The generation of the shell completions of the command line, which the reference implementation gets from Clikt. |
+| `nu-ansi-term` | The colours of the line being edited: the styles of the spans the highlighter finds. |
 
-Everything else is the Rust standard library.
+The generation of the shell completions of the command line, which the reference
+implementation gets from Clikt, is the work of the `clap_complete` crate, and it is not
+used yet.
 
 ## The conventions of the code
 
@@ -187,4 +210,4 @@ Everything else is the Rust standard library.
   completion policy and the highlighting policy) are pure functions over their inputs:
   they take no terminal and no global state, and they are the parts the tests cover.
 - The parts that touch the outside world (the file system, the terminal, the standard
-  streams) live in `program`, `repl` and `cli`.
+  streams) live in `program`, `repl`, `terminal`, `history` and `cli`.

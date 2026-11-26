@@ -9,17 +9,13 @@ six inputs each, and the two agree in 637 of 637 comparisons.
 
 | Artifact | Size | Notes |
 |---|---|---|
-| Rust binary (`ruiver`) | 3,155,592 bytes (~3.0 MB) | Self-contained, no runtime needed |
+| Ruiver binary | 3,153,472 bytes (~3.0 MB) | Self-contained, no runtime needed |
 | Kotlin shadow jar | 3,820,963 bytes (~3.7 MB) | Requires an installed JRE |
 | Kotlin thin jar | 336,842 bytes | Not self-contained (needs classpath) |
 
-The binary grew from 1.7 MB to 3.0 MB when the line editor of the interactive session
-arrived: `reedline` and `clap_complete` are the two crates that account for the growth,
-and the interpreter itself is a small part of the binary.
-
-Source lines (rough, includes blanks and comments): Rust 10,163 vs Kotlin 6,897. The
+Source lines (rough, includes blanks and comments): Rust 10,167 vs Kotlin 6,897. The
 documentation accounts for 2,801 lines of the Rust and 2,881 lines of the Kotlin, and
-the code itself for 6,719 lines against 3,268: the Rust is explicit about its failures,
+the code itself for 6,723 lines against 3,268: the Rust is explicit about its failures,
 and every public item of the library carries a documentation comment.
 
 ## Memory (peak RSS)
@@ -28,10 +24,10 @@ Measurement via `/usr/bin/time -v` on `counter-machine.quiver` with 16 `a`s + `z
 
 | | Peak RSS |
 |---|---|
-| **Rust** | **4,472 KB** (~4.4 MB) |
-| Kotlin/JVM | 64,500 KB (~63.0 MB) |
+| **Rust** | **4,352 KB** (~4.3 MB) |
+| Kotlin/JVM | 64,400 KB (~62.9 MB) |
 
-Rust uses **~14× less memory**.
+Rust uses **~15× less memory**.
 
 ## Speed (hyperfine)
 
@@ -39,29 +35,34 @@ Rust uses **~14× less memory**.
 
 | Case | Rust | Kotlin/JVM | Speedup |
 |---|---|---|---|
-| `abn.quiver a a b b` | 3.1 ms ± 1.0 ms | 346.7 ms ± 7.4 ms | **~112×** |
-| `counter-machine.quiver` (16 `a`s + `z`) | 2.1 ms ± 1.6 ms | 352.3 ms ± 24.6 ms | **~168×** |
+| `abn.quiver a a b b` | 1.9 ms ± 0.8 ms | 344.9 ms ± 10.6 ms | **~181×** |
+| `counter-machine.quiver` (16 `a`s + `z`) | 2.1 ms ± 0.4 ms | 341.9 ms ± 11.9 ms | **~163×** |
 
-Most of the single-shot gap is JVM startup (~350 ms fixed cost).
+Most of the single-shot gap is the startup of the virtual machine, which is a fixed cost
+of about 340 ms. The times of the Rust are below the resolution of `hyperfine` (5 ms),
+so the ratios are orders of magnitude, not exact figures.
 
 ### Amortized interpreter throughput
 
-100 recognitions in one long-lived REPL session (JVM startup paid once):
+100 recognitions in one long-lived REPL session (the startup is paid once):
 
 | | Total | Startup | Per recognition |
 |---|---|---|---|
-| **Rust REPL** | **8.3 ms** ± 3.1 ms | 3.2 ms ± 1.0 ms | ~0.05 ms |
-| Kotlin REPL | 583.7 ms ± 14.1 ms | 417.1 ms ± 15.3 ms | ~1.7 ms |
+| **Rust REPL** | **5.3 ms** ± 2.0 ms | 3.1 ms ± 0.8 ms | under 0.1 ms |
+| Kotlin REPL | 582.9 ms ± 16.9 ms | 440.9 ms ± 15.3 ms | ~1.4 ms |
 
-With the startup taken out, the interpreter of the Rust is **~33× faster** than the
-interpreter of the JVM, and the whole session is **~70× faster**.
+The session of the Rust is within the noise of its own startup, and the interpreter
+itself is a small part of the total. The session of the JVM is the other way round: the
+startup is most of it, and the hundred recognitions are well outside the noise, at
+about 1.4 ms each. The gap between the two interpreters is at least an order of
+magnitude, and the gap between the two sessions is about **110×**.
 
 ## Conclusion
 
 The Rust port is a single self-contained ~3.0 MB binary with no JRE dependency, uses
-~14× less memory, and is roughly **30–170× faster** wall-clock than the Kotlin/JVM
-version, while producing identical results on every program of the suite of the
-reference implementation.
+~15× less memory, and is roughly **100–180× faster** wall-clock than the Kotlin/JVM
+version, while producing identical results on every program of the suite of the reference
+implementation.
 
 ### Environment
 

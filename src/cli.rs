@@ -18,7 +18,9 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 use clap_complete::{Shell, generate};
 
+use crate::colour::{ColourPolicy, LineKind, Palette, ReportLine, standard_output_paints};
 use crate::program::run_quiver;
+use crate::session::verdict;
 use crate::terminal::ReplOptions;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -160,10 +162,14 @@ pub fn run() {
             nondet,
             max_steps,
         }) => {
+            // (the commands that paint their own output share the palette: the
+            //  user has no choice about the colours here, and the terminal
+            //  decides)
+            let palette = palette();
             let source = match std::fs::read_to_string(&input) {
                 Ok(s) => s,
                 Err(e) => {
-                    eprintln!("error: {}", e);
+                    eprintln!("{}", palette.paint_command(&failure(format!("error: {e}"))));
                     std::process::exit(1);
                 }
             };
@@ -185,29 +191,31 @@ pub fn run() {
                 nondet,
             ) {
                 Ok(result) => {
-                    if result {
-                        println!("true")
-                    } else {
-                        println!("false")
-                    }
+                    println!("{}", palette.paint_command(&verdict(result)));
                 }
                 Err(e) => {
-                    eprintln!("error: {}", e);
+                    eprintln!("{}", palette.paint_command(&failure(format!("error: {e}"))));
                     std::process::exit(1);
                 }
             }
         }
-        Some(Commands::Inspect { input }) => match crate::program::load_program(&input) {
-            Ok(summary) => {
-                for line in crate::program::inspect_report(&summary) {
-                    println!("{}", line.text);
+        Some(Commands::Inspect { input }) => {
+            let palette = palette();
+            match crate::program::load_program(&input) {
+                Ok(summary) => {
+                    for line in crate::program::inspect_report(&summary) {
+                        println!("{}", palette.paint_command(&line));
+                    }
+                }
+                Err(problem) => {
+                    eprintln!(
+                        "{}",
+                        palette.paint_command(&failure(format!("error: {}", problem.detail)))
+                    );
+                    std::process::exit(1);
                 }
             }
-            Err(failure) => {
-                eprintln!("error: {}", failure.detail);
-                std::process::exit(1);
-            }
-        },
+        }
         Some(Commands::Repl {
             no_history,
             history,
@@ -233,6 +241,22 @@ pub fn run() {
             crate::repl::run_repl_with_options(options, load.as_deref());
         }
     }
+}
+
+/// The palette of the commands that paint their own output.
+///
+/// The user has no choice about the colours in these commands: the terminal
+/// decides, and the environment variable `NO_COLOR` forbids them when it is
+/// present and not empty.
+fn palette() -> Palette {
+    Palette::new(ColourPolicy::new(None).paints(standard_output_paints()))
+}
+
+/// The line that reports a failure.
+///
+/// The failure is painted in bold red when the output paints.
+fn failure(message: impl Into<String>) -> ReportLine {
+    ReportLine::with_kind(message.into(), LineKind::Failure)
 }
 
 /// The symbols of the input, as the command line gives them.

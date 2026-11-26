@@ -128,6 +128,9 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 - The **empty argument** of the `run` command denotes the empty input, and it cannot be
   combined with the other symbols: the command line that does it is reported as a
   mistake of the user.
+- The **painted output** of the commands that print their own output: the verdict of a
+  run is painted in green or in red, and the failure of a run is painted in bold red,
+  when the process has a console. The output that is piped is never painted.
 
 ## [3.0.1] - 2026-11-17
 

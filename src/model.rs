@@ -245,6 +245,35 @@ pub enum ValueType {
     Set,
 }
 
+impl ValueType {
+    /// The name of the type, as the failures of the interpreter show it.
+    ///
+    /// The name is the one of the enumeration of the reference implementation, in
+    /// lower case: `symbol`, `int`, `bool`, `pair`, `seq`, `func`, `automaton`
+    /// and `set`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::model::ValueType;
+    ///
+    /// assert_eq!(ValueType::Symbol.name(), "symbol");
+    /// assert_eq!(ValueType::Automaton.name(), "automaton");
+    /// ```
+    pub fn name(&self) -> &'static str {
+        match self {
+            ValueType::Symbol => "symbol",
+            ValueType::Int => "int",
+            ValueType::Bool => "bool",
+            ValueType::Pair => "pair",
+            ValueType::Seq => "seq",
+            ValueType::Func => "func",
+            ValueType::Automaton => "automaton",
+            ValueType::Set => "set",
+        }
+    }
+}
+
 /// Human-readable rendering of a [Value], used for the output of `emit`.
 pub fn value_to_string(v: &Value) -> String {
     match v {
@@ -356,6 +385,34 @@ impl Automaton {
     /// Deep-copies this automaton.
     pub fn clone_automaton(&self) -> Automaton {
         self.clone()
+    }
+}
+
+impl Default for Automaton {
+    /// An automaton with no state, no transition and no accepting state.
+    ///
+    /// The default automaton is a placeholder: the automaton of a program is
+    /// never the default one. The session uses it while the debug session holds
+    /// the automaton of the program, and the debug session gives it back when it
+    /// ends.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::model::Automaton;
+    ///
+    /// let automaton = Automaton::default();
+    /// assert!(automaton.states.is_empty());
+    /// assert!(automaton.transitions.is_empty());
+    /// ```
+    fn default() -> Self {
+        Automaton {
+            start: String::new(),
+            states: HashSet::new(),
+            accepting: HashSet::new(),
+            transitions: Vec::new(),
+            fresh_counter: 0,
+        }
     }
 }
 

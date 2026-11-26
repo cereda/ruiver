@@ -25,8 +25,33 @@ use crate::model::*;
 use num_bigint::BigInt;
 use std::collections::BTreeMap;
 
-/// Matches a pattern against a subject, producing the bindings of the variables.
+/// The failure reported when a value has an unexpected type.
 ///
+/// The wording is the one of the reference implementation: the name of the type
+/// that was expected, and the name of the type that was found.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::type_error;
+/// use quiver_rs::model::Value;
+///
+/// let error = type_error("integer", &Value::symbol("q0"));
+/// assert_eq!(error.to_string(), "line 0:col 0: Expected a integer value, got symbol");
+/// ```
+pub fn type_error(expected: &str, value: &Value) -> RuntimeError {
+    RuntimeError::quiver(
+        0,
+        0,
+        format!(
+            "Expected a {} value, got {}",
+            expected,
+            value.r#type().name()
+        ),
+    )
+}
+
+/// Matches a pattern against a subject, producing the bindings of the variables.///
 /// The result is `None` when the pattern does not match the subject, and the
 /// environment of the bindings otherwise. The bindings of the environment that
 /// the caller holds are carried over, so that a match extends an environment
@@ -223,39 +248,15 @@ pub fn eval_expr(
         Expr::Plus { left, right } => {
             let lv = eval_expr(left, env, current_state, automaton)?;
             let rv = eval_expr(right, env, current_state, automaton)?;
-            let l = lv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(
-                    0,
-                    0,
-                    "arithmetic operation over a value that is not an integer",
-                )
-            })?;
-            let r = rv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(
-                    0,
-                    0,
-                    "arithmetic operation over a value that is not an integer",
-                )
-            })?;
+            let l = lv.as_int().ok_or_else(|| type_error("integer", &lv))?;
+            let r = rv.as_int().ok_or_else(|| type_error("integer", &rv))?;
             Ok(Value::IntVal { n: l + r })
         }
         Expr::Minus { left, right } => {
             let lv = eval_expr(left, env, current_state, automaton)?;
             let rv = eval_expr(right, env, current_state, automaton)?;
-            let l = lv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(
-                    0,
-                    0,
-                    "arithmetic operation over a value that is not an integer",
-                )
-            })?;
-            let r = rv.as_int().ok_or_else(|| {
-                RuntimeError::quiver(
-                    0,
-                    0,
-                    "arithmetic operation over a value that is not an integer",
-                )
-            })?;
+            let l = lv.as_int().ok_or_else(|| type_error("integer", &lv))?;
+            let r = rv.as_int().ok_or_else(|| type_error("integer", &rv))?;
             Ok(Value::IntVal { n: l - r })
         }
         Expr::Fun { params, body } => Ok(Value::Func {
@@ -658,6 +659,10 @@ impl StepResult {
 /// and the rules may rewrite the automaton. The result holds the state the
 /// automaton rests in and whether that state accepts.
 ///
+/// The rule index is optional: when it is given, the step consults only the
+/// rules whose pattern may match the subject, and when it is not, the step
+/// consults every rule of the strategy.
+///
 /// # Errors
 ///
 /// The function fails when the fuel is exhausted, or when a rule that fires fails
@@ -672,7 +677,7 @@ impl StepResult {
 /// let mut automaton = Automaton::new("q0");
 /// let mut fuel = Fuel::new(10);
 /// let label = Label::Symbol { name: "a".to_string() };
-/// let result = step("q0", &label, &mut automaton, None, false, &mut fuel).unwrap();
+/// let result = step("q0", &label, &mut automaton, None, false, &mut fuel, None).unwrap();
 /// assert_eq!(result.next_state, None);
 /// ```
 pub fn step(
@@ -682,14 +687,20 @@ pub fn step(
     strategy: Option<&Strategy>,
     trace: bool,
     fuel: &mut Fuel,
+    rule_index: Option<&RuleIndex>,
 ) -> Result<StepResult, RuntimeError> {
+    let options = RunOptions {
+        strategy,
+        trace,
+        rule_index,
+    };
     let t = automaton
         .transitions
         .iter()
         .find(|it| it.from == state && it.label == *label)
         .cloned();
     match t {
-        Some(t) => step_transition(t, state, label, automaton, strategy, trace, fuel),
+        Some(t) => step_transition(t, state, label, automaton, &options, fuel),
         None => {
             if trace {
                 eprintln!(
@@ -703,6 +714,36 @@ pub fn step(
     }
 }
 
+/// The parameters that every step of a run shares.
+///
+/// The options gather what a step needs to know about the run it belongs to:
+/// the strategy the rules come from, whether the trace is printed, and the
+/// index of the rules.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::RunOptions;
+///
+/// let options = RunOptions {
+///     strategy: None,
+///     trace: false,
+///     rule_index: None,
+/// };
+/// assert!(!options.trace);
+/// ```
+#[derive(Debug, Clone, Copy)]
+pub struct RunOptions<'a> {
+    /// The active rewriting strategy, or `None` for a run without rules.
+    pub strategy: Option<&'a Strategy>,
+
+    /// Whether the step trace is printed.
+    pub trace: bool,
+
+    /// The index of the rules of the strategy, by the head key of their patterns.
+    pub rule_index: Option<&'a RuleIndex>,
+}
+
 /// Processes a specific transition [t] (already located), firing rules and
 /// returning the state the automaton moves to.
 fn step_transition(
@@ -710,10 +751,14 @@ fn step_transition(
     state: &str,
     label: &Label,
     automaton: &mut Automaton,
-    strategy: Option<&Strategy>,
-    trace: bool,
+    options: &RunOptions,
     fuel: &mut Fuel,
 ) -> Result<StepResult, RuntimeError> {
+    let RunOptions {
+        strategy,
+        trace,
+        rule_index,
+    } = *options;
     let subject = Value::Pair {
         left: Box::new(Value::Pair {
             left: Box::new(Value::Symbol {
@@ -747,9 +792,11 @@ fn step_transition(
 
     let all_rules = strategy.map(|s| s.rules.as_slice()).unwrap_or(&[]);
     let subject_key = subject_head_key(&subject);
-    let index = build_rule_index(Vec::from(all_rules));
-    let candidate_rules = match index.get(&subject_key) {
-        Some(rules) => rules.as_slice(),
+    let candidate_rules = match rule_index {
+        Some(index) => index
+            .get(&subject_key)
+            .map(|rules| rules.as_slice())
+            .unwrap_or(all_rules),
         None => all_rules,
     };
     let kind = strategy.map(|s| s.kind).unwrap_or(StrategyKind::First);
@@ -758,9 +805,7 @@ fn step_transition(
 
     let fired_to = match kind {
         StrategyKind::First => {
-            let fired = candidate_rules
-                .iter()
-                .find_map(|rule| try_fire_rule(rule, &subject, state, automaton, trace).ok());
+            let fired = fire_first(candidate_rules, &subject, state, automaton, trace)?;
             match fired {
                 Some(_) => reresolve_to(automaton, state, label, &t.to),
                 None => Some(t.to.clone()),
@@ -769,7 +814,7 @@ fn step_transition(
         StrategyKind::All => {
             let mut fired_any = false;
             for rule in candidate_rules {
-                if try_fire_rule(rule, &subject, state, automaton, trace).is_ok() {
+                if fire_one(rule, &subject, state, automaton, trace)?.is_some() {
                     fired_any = true;
                 }
             }
@@ -805,9 +850,7 @@ fn repeat_fire(
 ) -> Result<(), RuntimeError> {
     let mut iterations = 0;
     while iterations < limit {
-        let fired = candidate_rules
-            .iter()
-            .find_map(|rule| try_fire_rule(rule, subject, state, automaton, trace).ok());
+        let fired = fire_first(candidate_rules, subject, state, automaton, trace)?;
         if fired.is_none() {
             break;
         }
@@ -816,27 +859,53 @@ fn repeat_fire(
     Ok(())
 }
 
+/// Fires the first rule that matches the subject.
+///
+/// The rules are tried in order, and the first one that matches fires alone. The
+/// failure of a rule that fires reaches the caller: a rule that fails is not a
+/// rule that does not match.
+fn fire_first(
+    candidate_rules: &[Rule],
+    subject: &Value,
+    state: &str,
+    automaton: &mut Automaton,
+    trace: bool,
+) -> Result<Option<Env>, RuntimeError> {
+    for rule in candidate_rules {
+        if let Some(env) = fire_one(rule, subject, state, automaton, trace)? {
+            return Ok(Some(env));
+        }
+    }
+    Ok(None)
+}
+
 /// Attempts to fire one rule against a subject.
-fn try_fire_rule(
+///
+/// The result is `Ok(None)` when the rule does not match the subject, and
+/// `Ok(Some(env))` when it fires. The failure of a rule that fires is reported
+/// as an error, and not as a rule that did not match.
+fn fire_one(
     rule: &Rule,
     subject: &Value,
     state: &str,
     automaton: &mut Automaton,
     trace: bool,
-) -> Result<(), RuntimeError> {
+) -> Result<Option<Env>, RuntimeError> {
     if !type_compatible(&rule.pattern, subject) {
-        return Err(RuntimeError::quiver(0, 0, "type incompatible"));
+        return Ok(None);
     }
-    let env = match_term(&rule.pattern, subject, &BTreeMap::new())
-        .ok_or_else(|| RuntimeError::quiver(0, 0, "pattern match failed"))?;
+    let env = match match_term(&rule.pattern, subject, &BTreeMap::new()) {
+        Some(env) => env,
+        None => return Ok(None),
+    };
     if !guard_passes(rule.guard.as_ref(), &env, state, automaton)? {
-        return Err(RuntimeError::quiver(0, 0, "guard failed"));
+        return Ok(None);
     }
     apply_clauses(&rule.clauses, subject, &env, automaton, state, trace)?;
     if trace {
         eprintln!("trace   rule fired: {}", expr_to_string(&rule.pattern));
     }
-    Ok(())
+    Ok(Some(env))
 }
 
 /// Re-resolves the transition leaving (state, label): the fired clauses may
@@ -1011,6 +1080,13 @@ pub fn pattern_type(expr: &Expr) -> Option<ValueType> {
     }
 }
 
+/// The index of the rules of a strategy, by the head key of their patterns.
+///
+/// The index is what a run consults on every step, and it is built once when the
+/// program is loaded. The keys are the categories of [`head_keys`], and the rules
+/// of every bucket are in the order they were declared.
+pub type RuleIndex = BTreeMap<String, Vec<Rule>>;
+
 /// The categories of the head of a pattern.
 ///
 /// The categories are the keys of the index of the rules: a step consults only the
@@ -1100,7 +1176,12 @@ pub fn subject_head_key(subject: &Value) -> String {
 }
 
 /// Builds the rule index: the rules that may fire on a subject of a given head key.
-pub fn build_rule_index(rules: Vec<Rule>) -> BTreeMap<String, Vec<Rule>> {
+///
+/// The index is what a run consults on every step, and it is built once when the
+/// program is loaded. A rule whose pattern matches a subject of any type — a
+/// wildcard, a variable, or a binding over one — belongs to every bucket, so the
+/// index holds the rules of the bucket together with those, in source order.
+pub fn build_rule_index(rules: Vec<Rule>) -> RuleIndex {
     let mut by_key: BTreeMap<String, Vec<(usize, Rule)>> = BTreeMap::new();
     for (ordinal, rule) in rules.into_iter().enumerate() {
         let k = pattern_head_key(&rule.pattern);
@@ -1575,7 +1656,7 @@ pub struct FrontierState {
 ///
 /// let automaton = Automaton::new("q0");
 /// let input = vec!["a".to_string()];
-/// assert!(!recognize_nondet(&input, &automaton, None, false, 100).unwrap());
+/// assert!(!recognize_nondet(&input, &automaton, None, false, 100, None).unwrap());
 /// ```
 pub fn recognize_nondet(
     input: &[String],
@@ -1583,13 +1664,14 @@ pub fn recognize_nondet(
     strategy: Option<&Strategy>,
     trace: bool,
     max_steps: u64,
+    rule_index: Option<&RuleIndex>,
 ) -> Result<bool, RuntimeError> {
     let mut fuel = Fuel::new(max_steps);
     let mut frontier = vec![FrontierState {
         state: automaton.start.clone(),
         automaton: automaton.clone_automaton(),
     }];
-    frontier = close_frontier_internally(&frontier, strategy, trace, &mut fuel)?;
+    frontier = close_frontier_internally(&frontier, strategy, trace, &mut fuel, rule_index)?;
 
     for symbol in input {
         frontier = step_nondet(
@@ -1600,11 +1682,12 @@ pub fn recognize_nondet(
             strategy,
             trace,
             &mut fuel,
+            rule_index,
         )?;
         if frontier.is_empty() {
             break;
         }
-        frontier = close_frontier_internally(&frontier, strategy, trace, &mut fuel)?;
+        frontier = close_frontier_internally(&frontier, strategy, trace, &mut fuel, rule_index)?;
     }
 
     Ok(frontier
@@ -1612,34 +1695,63 @@ pub fn recognize_nondet(
         .any(|fs| fs.automaton.accepting.contains(&fs.state)))
 }
 
-/// Deterministic recognition.
+/// Recognizes an input deterministically.
+///
+/// The result is `true` when the input is fully consumed and the automaton rests
+/// in an accepting state.
+///
+/// The recognition **rewrites the automaton it is given**: the rules that fire
+/// insert and remove transitions on it, and the automaton keeps the result.
+/// This is what makes a program whose rules change the automaton behave
+/// differently on the second input it is given than on the first; reloading the
+/// program is what restores the automaton as the program declares it.
+///
+/// The non-deterministic recognition is the exception: every path works on a
+/// copy of the automaton, and the automaton of the caller is left untouched.
+///
+/// # Errors
+///
+/// The function fails when the fuel is exhausted, or when a rule that fires fails
+/// while it computes a value.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::recognize;
+/// use quiver_rs::model::Automaton;
+///
+/// let mut automaton = Automaton::new("q0");
+/// let input = vec!["a".to_string()];
+/// assert!(!recognize(&input, &mut automaton, None, false, 100, None).unwrap());
+/// ```
 pub fn recognize(
     input: &[String],
-    automaton: &Automaton,
+    automaton: &mut Automaton,
     strategy: Option<&Strategy>,
     trace: bool,
     max_steps: u64,
+    rule_index: Option<&RuleIndex>,
 ) -> Result<bool, RuntimeError> {
     let mut fuel = Fuel::new(max_steps);
-    let mut automaton = automaton.clone_automaton();
     let mut state = automaton.start.clone();
-    state = close_internally(&state, &mut automaton, strategy, trace, &mut fuel)?;
+    state = close_internally(&state, automaton, strategy, trace, &mut fuel, rule_index)?;
     for symbol in input {
         let result = step(
             &state,
             &Label::Symbol {
                 name: symbol.clone(),
             },
-            &mut automaton,
+            automaton,
             strategy,
             trace,
             &mut fuel,
+            rule_index,
         )?;
         match result.next_state {
             Some(ns) => state = ns,
             None => return Ok(false),
         }
-        state = close_internally(&state, &mut automaton, strategy, trace, &mut fuel)?;
+        state = close_internally(&state, automaton, strategy, trace, &mut fuel, rule_index)?;
     }
     Ok(automaton.accepting.contains(&state))
 }
@@ -1651,6 +1763,7 @@ pub fn step_nondet(
     strategy: Option<&Strategy>,
     trace: bool,
     fuel: &mut Fuel,
+    rule_index: Option<&RuleIndex>,
 ) -> Result<Vec<FrontierState>, RuntimeError> {
     let mut next_frontier = Vec::new();
     for fs in frontier {
@@ -1705,17 +1818,23 @@ pub fn step_nondet(
             }
             let all_rules = strategy.map(|s| s.rules.as_slice()).unwrap_or(&[]);
             let subject_key = subject_head_key(&subject);
-            let index = build_rule_index(Vec::from(all_rules));
-            let candidate_rules = index
-                .get(&subject_key)
-                .map(|r| r.as_slice())
-                .unwrap_or(all_rules);
+            let candidate_rules = match rule_index {
+                Some(index) => index
+                    .get(&subject_key)
+                    .map(|r| r.as_slice())
+                    .unwrap_or(all_rules),
+                None => all_rules,
+            };
             let kind = strategy.map(|s| s.kind).unwrap_or(StrategyKind::First);
             let fired_to = match kind {
                 StrategyKind::First => {
-                    let fired = candidate_rules.iter().find_map(|rule| {
-                        try_fire_rule(rule, &subject, &state, &mut path_automaton, trace).ok()
-                    });
+                    let fired = fire_first(
+                        candidate_rules,
+                        &subject,
+                        &state,
+                        &mut path_automaton,
+                        trace,
+                    )?;
                     match fired {
                         Some(_) => reresolve_to(&path_automaton, &state, label, &t.to),
                         None => Some(t.to.clone()),
@@ -1724,8 +1843,7 @@ pub fn step_nondet(
                 StrategyKind::All => {
                     let mut fired_any = false;
                     for rule in candidate_rules {
-                        if try_fire_rule(rule, &subject, &state, &mut path_automaton, trace).is_ok()
-                        {
+                        if fire_one(rule, &subject, &state, &mut path_automaton, trace)?.is_some() {
                             fired_any = true;
                         }
                     }
@@ -1762,6 +1880,156 @@ pub fn step_nondet(
     Ok(next_frontier)
 }
 
+/// A step-by-step recognizer, for the interactive debug mode.
+///
+/// The recognizer holds the state of a run and the position of the input it is
+/// at, and it consumes one symbol of the input at a time. The rules that fire
+/// rewrite the automaton as the run goes, exactly as they do in a complete run.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::interpreter::Recognizer;
+/// use quiver_rs::model::Automaton;
+///
+/// let mut recognizer = Recognizer::new(Automaton::new("q0"), None, false, 100, None);
+/// recognizer.input = vec!["a".to_string()];
+/// assert!(recognizer.step().unwrap().is_some());
+/// ```
+pub struct Recognizer {
+    /// The automaton being stepped, which the fired rules rewrite.
+    pub automaton: Automaton,
+
+    /// The active rewriting strategy.
+    pub strategy: Option<Strategy>,
+
+    /// Whether the step trace is enabled.
+    pub trace: bool,
+
+    /// The budget of the run, in steps.
+    pub max_steps: u64,
+
+    /// The index of the rules of the strategy.
+    pub rule_index: Option<RuleIndex>,
+
+    /// The state the recognizer rests in.
+    pub state: String,
+
+    /// The index of the next symbol of the input to consume.
+    pub position: usize,
+
+    /// The input being recognized: the names of its symbols.
+    pub input: Vec<String>,
+
+    /// Whether the recognition is complete, accepted or rejected.
+    pub finished: bool,
+
+    /// The result of the recognition, once it is finished.
+    pub result: Option<bool>,
+
+    /// The fuel budget of the run, shared by every step.
+    fuel: Fuel,
+}
+
+impl Recognizer {
+    /// Builds a recognizer over an automaton.
+    ///
+    /// The recognizer starts at the start state of the automaton, with an empty
+    /// input and no result.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::interpreter::Recognizer;
+    /// use quiver_rs::model::Automaton;
+    ///
+    /// let recognizer = Recognizer::new(Automaton::new("q0"), None, false, 100, None);
+    /// assert_eq!(recognizer.state, "q0");
+    /// assert_eq!(recognizer.position, 0);
+    /// ```
+    pub fn new(
+        automaton: Automaton,
+        strategy: Option<Strategy>,
+        trace: bool,
+        max_steps: u64,
+        rule_index: Option<RuleIndex>,
+    ) -> Self {
+        let state = automaton.start.clone();
+        Recognizer {
+            automaton,
+            strategy,
+            trace,
+            max_steps,
+            rule_index,
+            state,
+            position: 0,
+            input: Vec::new(),
+            finished: false,
+            result: None,
+            fuel: Fuel::new(max_steps),
+        }
+    }
+
+    /// Consumes one symbol of the input and advances the recognizer.
+    ///
+    /// The result is `None` when there is no more input, or when the recognition
+    /// is already finished.
+    ///
+    /// # Errors
+    ///
+    /// The method fails when the fuel is exhausted, or when a rule that fires
+    /// fails while it computes a value.
+    pub fn step(&mut self) -> Result<Option<StepResult>, RuntimeError> {
+        if self.finished || self.position >= self.input.len() {
+            return Ok(None);
+        }
+        let symbol = self.input[self.position].clone();
+        let label = Label::Symbol { name: symbol };
+        let strategy = self.strategy.clone();
+        let result = step(
+            &self.state,
+            &label,
+            &mut self.automaton,
+            strategy.as_ref(),
+            self.trace,
+            &mut self.fuel,
+            self.rule_index.as_ref(),
+        )?;
+        match result.next_state.clone() {
+            None => {
+                self.finished = true;
+                self.result = Some(false);
+                Ok(Some(result))
+            }
+            Some(next) => {
+                self.state = next;
+                self.position += 1;
+                Ok(Some(result))
+            }
+        }
+    }
+
+    /// Runs the remaining input and finalizes the result.
+    ///
+    /// The result is `true` when the automaton rests in an accepting state after
+    /// the input is consumed.
+    ///
+    /// # Errors
+    ///
+    /// The method fails when the fuel is exhausted, or when a rule that fires
+    /// fails while it computes a value.
+    pub fn run_to_completion(&mut self) -> Result<bool, RuntimeError> {
+        while self.position < self.input.len() && !self.finished {
+            self.step()?;
+        }
+        if !self.finished {
+            self.result = Some(self.automaton.accepting.contains(&self.state));
+            self.finished = true;
+        }
+        Ok(self.result.unwrap_or(false))
+    }
+}
+
 /// Takes the internal transitions that leave a state, until none left.
 fn close_internally(
     state: &str,
@@ -1769,6 +2037,7 @@ fn close_internally(
     strategy: Option<&Strategy>,
     trace: bool,
     fuel: &mut Fuel,
+    rule_index: Option<&RuleIndex>,
 ) -> Result<String, RuntimeError> {
     let mut current = state.to_string();
     loop {
@@ -1779,7 +2048,15 @@ fn close_internally(
         match internal {
             None => return Ok(current),
             Some(_) => {
-                let result = step(&current, &Label::Internal, automaton, strategy, trace, fuel)?;
+                let result = step(
+                    &current,
+                    &Label::Internal,
+                    automaton,
+                    strategy,
+                    trace,
+                    fuel,
+                    rule_index,
+                )?;
                 match result.next_state {
                     Some(ns) => current = ns,
                     None => return Ok(current),
@@ -1795,7 +2072,13 @@ fn close_frontier_internally(
     strategy: Option<&Strategy>,
     trace: bool,
     fuel: &mut Fuel,
+    rule_index: Option<&RuleIndex>,
 ) -> Result<Vec<FrontierState>, RuntimeError> {
+    let options = RunOptions {
+        strategy,
+        trace,
+        rule_index,
+    };
     let mut current = frontier.to_vec();
     loop {
         let moved = current.iter().any(|fs| {
@@ -1823,8 +2106,7 @@ fn close_frontier_internally(
                         &fs.state,
                         &Label::Internal,
                         &mut path_automaton,
-                        strategy,
-                        trace,
+                        &options,
                         fuel,
                     )?;
                     next.push(FrontierState {

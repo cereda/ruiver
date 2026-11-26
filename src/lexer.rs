@@ -290,6 +290,60 @@ impl Token {
         }
     }
 
+    /// The position the reference implementation reports for the token.
+    ///
+    /// The structural tokens are shared values in the reference implementation,
+    /// and they carry no position of their own: a failure that points at one
+    /// of them is reported at the origin, that is, at line zero and column
+    /// zero. The tokens that carry a payload keep the position they were read
+    /// at.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::lexer::lex;
+    ///
+    /// let tokens = lex("+").unwrap();
+    /// assert_eq!(tokens[0].reported_position(), (0, 0));
+    ///
+    /// let tokens = lex("epsilon").unwrap();
+    /// assert_eq!(tokens[0].reported_position(), (1, 1));
+    /// ```
+    pub fn reported_position(&self) -> (usize, usize) {
+        match self {
+            Token::Lparen { .. }
+            | Token::Rparen { .. }
+            | Token::LCurly { .. }
+            | Token::RCurly { .. }
+            | Token::LBracket { .. }
+            | Token::RBracket { .. }
+            | Token::Comma { .. }
+            | Token::Arrow { .. }
+            | Token::DoubleArrow { .. }
+            | Token::Underscore { .. }
+            | Token::DollarSeq { .. }
+            | Token::Pipe { .. }
+            | Token::Plus { .. }
+            | Token::Minus { .. }
+            | Token::Assign { .. }
+            | Token::Semicolon { .. }
+            | Token::Fn { .. }
+            | Token::When { .. }
+            | Token::BoolTrue { .. }
+            | Token::BoolFalse { .. }
+            | Token::Emit { .. }
+            | Token::Include { .. }
+            | Token::Each { .. }
+            | Token::Size { .. }
+            | Token::Set { .. }
+            | Token::Union { .. }
+            | Token::Intersection { .. }
+            | Token::Difference { .. }
+            | Token::Contains { .. } => (0, 0),
+            _ => (self.line(), self.column()),
+        }
+    }
+
     /// Returns true when this token is of the same class as `other`.
     pub fn class_matches(&self, other: &Token) -> bool {
         use std::mem::discriminant;

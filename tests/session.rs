@@ -188,3 +188,173 @@ fn the_summary_reports_the_automaton_the_debug_session_holds() {
         "the debug session rewrites the automaton of the program"
     );
 }
+
+#[test]
+fn the_symbols_of_the_program_are_the_ones_of_its_alphabet() {
+    let mut session = loaded();
+    assert_eq!(session.symbols(), ["a", "b"]);
+    let path = program("symbols");
+    session.load(&path.to_string_lossy());
+    // The symbol named `golf` is plain, the symbol named `epsilon` is written
+    // the way a program writes it, that is, quoted, and the internal marker is
+    // not one of the symbols of the alphabet.
+    assert_eq!(session.symbols(), ["\"epsilon\"", "golf"]);
+}
+
+#[test]
+fn a_load_during_a_debug_session_leaves_the_debug_session_alone() {
+    // The debug session works on the automaton of the program it started on,
+    // and a load replaces the program: the debug session keeps the automaton
+    // it holds, and the program that is loaded keeps its own.
+    let mut session = loaded();
+    session.start_debug("a");
+    session.debug_step();
+    let path = program("simple");
+    session.load(&path.to_string_lossy());
+    assert!(session.debugging(), "the debug session goes on");
+    let during = session.summary().expect("the session holds a program");
+    assert_eq!(
+        during.automaton.transitions.len(),
+        3,
+        "the debug session keeps the automaton it rewrote"
+    );
+}
+
+#[test]
+fn a_load_during_a_debug_session_keeps_the_new_program_intact() {
+    // The automaton of the debug session does not go back to the program when
+    // the program was replaced in the meantime: the load gave the program an
+    // automaton of its own.
+    let mut session = loaded();
+    session.start_debug("a");
+    session.debug_step();
+    let path = program("simple");
+    session.load(&path.to_string_lossy());
+    session.debug_continue();
+    let after = session.summary().expect("the session holds a program");
+    assert_eq!(
+        after.automaton.transitions.len(),
+        2,
+        "the program keeps the automaton it was loaded with"
+    );
+}
+
+#[test]
+fn an_input_line_is_tokenized_by_the_lexer_of_the_language() {
+    use quiver_rs::session::tokenize_input;
+
+    assert_eq!(
+        tokenize_input("a, b").unwrap(),
+        vec!["a".to_string(), "b".to_string()]
+    );
+    assert_eq!(
+        tokenize_input("a b").unwrap(),
+        vec!["a".to_string(), "b".to_string()]
+    );
+    assert_eq!(tokenize_input("\"a b\"").unwrap(), vec!["a b".to_string()]);
+    assert_eq!(tokenize_input("42").unwrap(), vec!["42".to_string()]);
+    assert_eq!(
+        tokenize_input("a # a comment").unwrap(),
+        vec!["a".to_string()]
+    );
+    assert!(tokenize_input("").unwrap().is_empty());
+}
+
+#[test]
+fn the_reserved_word_epsilon_is_refused_in_an_input_line() {
+    use quiver_rs::session::tokenize_input;
+
+    let failure = tokenize_input("epsilon").unwrap_err();
+    assert_eq!(
+        failure.to_string(),
+        "line 1:col 1: epsilon is reserved: it denotes the internal transition; write \"epsilon\" for the symbol"
+    );
+}
+
+#[test]
+fn a_token_that_is_not_a_symbol_is_refused_in_an_input_line() {
+    use quiver_rs::session::tokenize_input;
+
+    let failure = tokenize_input("+").unwrap_err();
+    assert_eq!(
+        failure.to_string(),
+        "line 0:col 0: Unexpected token in the input: Plus"
+    );
+}
+
+#[test]
+fn a_line_that_cannot_be_read_is_refused() {
+    use quiver_rs::session::tokenize_input;
+
+    let failure = tokenize_input("!").unwrap_err();
+    assert_eq!(
+        failure.to_string(),
+        "line 1:col 1: Unexpected character '!'"
+    );
+}
+
+#[test]
+fn the_session_reports_a_line_that_is_not_a_symbol() {
+    let mut session = loaded();
+    assert_eq!(
+        text_of(&session.recognize(Some("+"))),
+        "error: line 0:col 0: Unexpected token in the input: Plus"
+    );
+}
+
+#[test]
+fn the_debug_commands_are_answered_while_a_debug_session_runs() {
+    let mut session = loaded();
+    let started = session.execute(":debug a b");
+    assert_eq!(
+        text_of(&started.lines),
+        "debug mode started for 2 symbol(s)\nstate=q0 position=0"
+    );
+    assert!(session.debugging());
+
+    let stepped = session.execute(":step");
+    assert_eq!(
+        text_of(&stepped.lines),
+        "step position=1: state=q0\n  transition fired: q0"
+    );
+
+    let continued = session.execute(":continue");
+    assert_eq!(text_of(&continued.lines), "run to completion: result=true");
+    assert!(!session.debugging());
+}
+
+#[test]
+fn an_unknown_debug_command_is_reported() {
+    let mut session = loaded();
+    session.execute(":debug a");
+    let outcome = session.execute(":nope");
+    assert_eq!(
+        text_of(&outcome.lines),
+        "unknown debug command; type :help for debug commands"
+    );
+}
+
+#[test]
+fn the_debug_help_names_the_commands_of_the_debug_mode() {
+    let mut session = loaded();
+    session.execute(":debug a");
+    let outcome = session.execute(":help");
+    let text = text_of(&outcome.lines);
+    assert!(text.starts_with("Debug commands:\n"), "the help: {text}");
+    assert!(
+        text.contains("  :step            step one input symbol\n"),
+        "the help: {text}"
+    );
+    assert!(
+        text.contains("  :continue / :c   run to completion\n"),
+        "the help: {text}"
+    );
+}
+
+#[test]
+fn the_step_command_turns_the_trace_on_for_the_run_alone() {
+    let mut session = loaded();
+    assert!(!session.trace);
+    session.step("a");
+    assert!(!session.trace, "the flag of the session is left as it was");
+}

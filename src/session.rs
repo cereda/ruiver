@@ -6,15 +6,25 @@
 //! the flags of the trace and of the non-determinism, and it answers the commands
 //! of the session with the lines they print. It knows nothing of the terminal, so
 //! that it may be tested on its own.
+//!
+//! The session owns the automaton of the program: the rules that fire rewrite it,
+//! and the next recognition sees what the previous one left behind. A load
+//! restores the automaton as the program declares it.
 
 use crate::colour::{LineKind, ReportLine};
 use crate::error::RuntimeError;
 use crate::interpreter::{Recognizer, RuleIndex, build_rule_index};
+use crate::lexer::Token;
 use crate::model::*;
-use crate::program::{ProgramSummary, load_program, load_report, rules_report};
+use crate::program::{ProgramSummary, load_program, load_report, rules_report, symbols_of};
 
 const NO_PROGRAM: &str = "no automaton/strategy loaded; use :load <file.quiver> first";
 const NO_INPUT: &str = "the program declares no input; give one on the command line";
+
+/// The message reported when the reserved word `epsilon` appears in an input
+/// line of the session.
+const RESERVED_EPSILON: &str =
+    "epsilon is reserved: it denotes the internal transition; write \"epsilon\" for the symbol";
 
 /// The session of the interactive REPL, without a terminal.
 pub struct QuiverSession {
@@ -41,8 +51,25 @@ pub struct QuiverSession {
     /// pattern may not match the subject are not tried.
     pub rule_index: Option<RuleIndex>,
 
+    /// The symbols of the loaded program.
+    ///
+    /// The symbols are the ones the completion offers, and they change only
+    /// when the program changes, so they are computed once per load.
+    pub symbols: Vec<String>,
+
     /// The debug session, while one is running.
     pub debug: Option<DebugSession>,
+
+    /// The number of programs loaded in the session.
+    ///
+    /// The debug session holds the automaton of the program it started on, and
+    /// the program takes it back when the debug session ends. A load that
+    /// happens in between replaces the program, and the automaton of the debug
+    /// session has then nowhere to go: the counter tells the two apart.
+    loads: u64,
+
+    /// The number of loads the session had when the debug session started.
+    debug_loads: u64,
 }
 
 impl QuiverSession {
@@ -64,7 +91,10 @@ impl QuiverSession {
             nondet: false,
             max_steps: crate::model::DEFAULT_MAX_STEPS,
             rule_index: None,
+            symbols: Vec::new(),
             debug: None,
+            loads: 0,
+            debug_loads: 0,
         }
     }
 
@@ -85,13 +115,17 @@ impl QuiverSession {
             Ok(summary) => {
                 self.program = Some(summary.clone());
                 self.chosen = None;
-                // A load ends the debug session: the automaton it holds belongs
-                // to the program that is being replaced.
-                self.debug = None;
+                // A load replaces the program, and the debug session that runs
+                // keeps the automaton it holds: the program that is being
+                // replaced is not the one the debug session works on.
+                self.loads += 1;
                 // The index covers the rules of the active strategy: a program
                 // that selects a named strategy runs that strategy's rules, and
                 // not the top-level ones.
                 self.rule_index = Some(build_rule_index(summary.active_strategy.rules.clone()));
+                // The symbols are the ones the completion offers, and they
+                // change only when the program changes.
+                self.symbols = symbols_of(&summary.automaton);
                 load_report(&summary)
             }
         }
@@ -219,10 +253,33 @@ impl QuiverSession {
         self.program = None;
         self.chosen = None;
         self.rule_index = None;
+        self.symbols = Vec::new();
         self.trace = false;
         self.nondet = false;
         self.debug = None;
         vec![ReportLine::new("reset")]
+    }
+
+    /// The symbols of the loaded program.
+    ///
+    /// The symbols are the labels of the transitions of the automaton, and the
+    /// internal marker is not one of them: it is the transition taken without
+    /// consuming a symbol. A symbol whose name is not a plain one is written
+    /// the way a program writes it, that is, quoted.
+    ///
+    /// The symbols are in alphabetical order, and they are the ones the
+    /// completion offers.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let session = QuiverSession::new();
+    /// assert!(session.symbols().is_empty());
+    /// ```
+    pub fn symbols(&self) -> &[String] {
+        &self.symbols
     }
 
     /// Whether the session is in the interactive debug mode.
@@ -268,7 +325,15 @@ impl QuiverSession {
                 LineKind::Failure,
             )];
         }
-        let symbols = tokenize_input(input);
+        let symbols = match tokenize_input(input) {
+            Ok(symbols) => symbols,
+            Err(e) => {
+                return vec![ReportLine::with_kind(
+                    format!("error: {}", e),
+                    LineKind::Failure,
+                )];
+            }
+        };
         let strategy = self.active_strategy();
         let trace = self.trace;
         let max_steps = self.max_steps;
@@ -287,6 +352,10 @@ impl QuiverSession {
         let state = recognizer.state.clone();
         let position = recognizer.position;
         self.debug = Some(DebugSession::new(recognizer));
+        // The debug session works on the program as it is now: a load that
+        // happens in between replaces the program, and the automaton of the
+        // debug session is then dropped with it.
+        self.debug_loads = self.loads;
         vec![
             ReportLine::new(format!(
                 "debug mode started for {} symbol(s)",
@@ -326,14 +395,15 @@ impl QuiverSession {
     ///
     /// The method reports no line at all when no debug session is running.
     pub fn debug_continue(&mut self) -> Vec<ReportLine> {
-        let mut debug = match self.debug.take() {
-            None => return Vec::new(),
-            Some(debug) => debug,
+        let Some(mut debug) = self.debug.take() else {
+            return Vec::new();
         };
         let outcome = debug.continue_to_end();
         // The automaton goes back to the program, with the mutations the debug
         // session made on it.
-        if let Some(program) = self.program.as_mut() {
+        if self.loads == self.debug_loads
+            && let Some(program) = self.program.as_mut()
+        {
             program.automaton = debug.recognizer.automaton;
         }
         match outcome {
@@ -382,7 +452,15 @@ impl QuiverSession {
             )];
         }
         let symbols = match input {
-            Some(line) => tokenize_input(line),
+            Some(line) => match tokenize_input(line) {
+                Ok(symbols) => symbols,
+                Err(e) => {
+                    return vec![ReportLine::with_kind(
+                        format!("error: {}", e),
+                        LineKind::Failure,
+                    )];
+                }
+            },
             None => match self.program.as_ref().and_then(|p| p.header.input.clone()) {
                 Some(s) => s,
                 None => {
@@ -455,12 +533,44 @@ impl QuiverSession {
     /// The method is how the mutations the debug session made survive the end
     /// of the debug session: the program keeps the automaton as the debug
     /// session left it.
+    ///
+    /// The automaton goes back to the program only when the program is still
+    /// the one the debug session started on: a load that happened in between
+    /// replaced it, and the automaton of the debug session is then dropped,
+    /// the way the reference implementation drops it with the program it
+    /// belonged to.
     fn release_debug_automaton(&mut self) {
-        if let Some(debug) = self.debug.take()
-            && let Some(program) = self.program.as_mut()
-        {
+        let Some(debug) = self.debug.take() else {
+            return;
+        };
+        if self.loads != self.debug_loads {
+            return;
+        }
+        if let Some(program) = self.program.as_mut() {
             program.automaton = debug.recognizer.automaton;
         }
+    }
+
+    /// Recognizes an input with the trace turned on.
+    ///
+    /// The trace is turned on for the run alone: the flag of the session is
+    /// left as it was.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::session::QuiverSession;
+    ///
+    /// let mut session = QuiverSession::new();
+    /// assert_eq!(session.step("a")[0].text, "no automaton/strategy loaded; use :load <file.quiver> first");
+    /// assert!(!session.trace);
+    /// ```
+    pub fn step(&mut self, input: &str) -> Vec<ReportLine> {
+        let saved = self.trace;
+        self.trace = true;
+        let lines = self.recognize(Some(input));
+        self.trace = saved;
+        lines
     }
 
     /// The report of the rules the session holds.
@@ -704,26 +814,54 @@ pub fn verdict(result: bool) -> ReportLine {
 }
 
 /// Tokenizes an input line into the names of the input symbols.
-fn tokenize_input(line: &str) -> Vec<String> {
+///
+/// The line is read with the lexer of the language: a bare token is one symbol,
+/// and its name is the text of the token; a quoted string is one symbol, and its
+/// name is the text of the string; an integer is one symbol, and its name is
+/// the text of the number; the commas separate the symbols, and they may be
+/// left out; a comment is ignored.
+///
+/// The reserved word `epsilon` is an error: it denotes the internal transition,
+/// and the symbol named `epsilon` is written as a quoted string.
+///
+/// # Errors
+///
+/// The function fails when the line holds a token that is not a symbol, and when
+/// the line cannot be read at all.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::session::tokenize_input;
+///
+/// assert_eq!(tokenize_input("a, b").unwrap(), vec!["a".to_string(), "b".to_string()]);
+/// assert_eq!(tokenize_input("\"a b\"").unwrap(), vec!["a b".to_string()]);
+/// ```
+pub fn tokenize_input(line: &str) -> Result<Vec<String>, RuntimeError> {
+    let tokens =
+        crate::lexer::lex(line).map_err(|e| RuntimeError::quiver(e.line, e.column, e.message))?;
     let mut symbols = Vec::new();
-    let mut cur = String::new();
-    let mut in_quotes = false;
-    for c in line.chars() {
-        if c == '"' {
-            in_quotes = !in_quotes;
-        } else if (c == ',' || c.is_whitespace()) && !in_quotes {
-            if !cur.is_empty() {
-                symbols.push(cur.clone());
-                cur.clear();
+    for token in tokens {
+        match token {
+            Token::Ident { name, .. } => symbols.push(name),
+            Token::StringLit { text, .. } => symbols.push(text),
+            Token::IntLit { num, .. } => symbols.push(num),
+            Token::Comma { .. } => {}
+            Token::Comment { .. } => {}
+            Token::Epsilon { line, column } => {
+                return Err(RuntimeError::quiver(line, column, RESERVED_EPSILON));
             }
-        } else {
-            cur.push(c);
+            other => {
+                let (line, column) = other.reported_position();
+                return Err(RuntimeError::quiver(
+                    line,
+                    column,
+                    format!("Unexpected token in the input: {}", other.class_name()),
+                ));
+            }
         }
     }
-    if !cur.is_empty() {
-        symbols.push(cur);
-    }
-    symbols
+    Ok(symbols)
 }
 
 /// The outcome of executing one line at the session.
@@ -737,6 +875,10 @@ pub struct ReplResult {
 
 impl QuiverSession {
     /// Executes one line typed at the session.
+    ///
+    /// The line is a command when it starts with a colon, and an input to
+    /// recognize otherwise. While a debug session runs, the line is a command
+    /// of the debug mode.
     pub fn execute(&mut self, line: &str) -> ReplResult {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -744,6 +886,9 @@ impl QuiverSession {
                 lines: Vec::new(),
                 finished: false,
             };
+        }
+        if self.debugging() {
+            return self.execute_debug(trimmed);
         }
         if !trimmed.starts_with(':') {
             return ReplResult {
@@ -775,7 +920,7 @@ impl QuiverSession {
                 finished: false,
             },
             "step" => ReplResult {
-                lines: self.recognize(Some(arg.as_str())),
+                lines: self.step(arg.as_str()),
                 finished: false,
             },
             "recognize" => ReplResult {
@@ -784,6 +929,10 @@ impl QuiverSession {
                 } else {
                     Some(arg.as_str())
                 }),
+                finished: false,
+            },
+            "debug" => ReplResult {
+                lines: self.start_debug(arg.as_str()),
                 finished: false,
             },
             "reset" => ReplResult {
@@ -801,6 +950,43 @@ impl QuiverSession {
             _ => ReplResult {
                 lines: vec![ReportLine::with_kind(
                     format!("unknown command: {}", trimmed),
+                    LineKind::Failure,
+                )],
+                finished: false,
+            },
+        }
+    }
+
+    /// Executes one line typed in the debug mode.
+    ///
+    /// The commands of the debug mode are the ones that drive the step-by-step
+    /// walk over the input: `:step`, `:inspect`, `:continue` and `:quit`.
+    fn execute_debug(&mut self, trimmed: &str) -> ReplResult {
+        let name = command_name_of(trimmed);
+        match name.as_str() {
+            "step" => ReplResult {
+                lines: self.debug_step(),
+                finished: false,
+            },
+            "inspect" => ReplResult {
+                lines: self.debug_inspect(),
+                finished: false,
+            },
+            "continue" | "c" => ReplResult {
+                lines: self.debug_continue(),
+                finished: false,
+            },
+            "quit" | "exit" => ReplResult {
+                lines: self.leave_debug(),
+                finished: false,
+            },
+            "help" => ReplResult {
+                lines: debug_help(),
+                finished: false,
+            },
+            _ => ReplResult {
+                lines: vec![ReportLine::with_kind(
+                    "unknown debug command; type :help for debug commands".to_string(),
                     LineKind::Failure,
                 )],
                 finished: false,
@@ -867,5 +1053,38 @@ fn repl_help() -> Vec<ReportLine> {
         "Any other line (outside debug mode) is treated as input to recognize",
     ));
     lines.push(ReportLine::new("against the loaded automaton."));
+    lines
+}
+
+/// The help of the interactive debug mode.
+///
+/// The help names the commands of the debug mode, one per line, and the width
+/// of the column of the usages is the width of the longest one.
+///
+/// # Examples
+///
+/// ```
+/// use quiver_rs::session::debug_help;
+///
+/// assert_eq!(debug_help()[0].text, "Debug commands:");
+/// ```
+pub fn debug_help() -> Vec<ReportLine> {
+    let commands = &[
+        (":step", "step one input symbol"),
+        (":inspect", "show current state, position, and automaton"),
+        (":continue / :c", "run to completion"),
+        (":quit / :exit", "exit debug mode (return to REPL)"),
+        (":help", "show this help"),
+    ];
+    let width = commands.iter().map(|(u, _)| u.len()).max().unwrap_or(0);
+    let mut lines = vec![ReportLine::new("Debug commands:")];
+    for (usage, desc) in commands {
+        lines.push(ReportLine::new(format!(
+            "  {:width$}   {}",
+            usage,
+            desc,
+            width = width
+        )));
+    }
     lines
 }

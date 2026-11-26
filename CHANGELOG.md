@@ -41,6 +41,9 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   of the input at a time, for the interactive debug mode.
 - The **debug session**, which drives the recognizer: it steps one symbol at a time, it
   reports the state of the automaton, and it runs the rest of the input in one go.
+- The **debug commands** of the interactive session: `:debug` starts the step-by-step
+  walk over an input, and `:step`, `:inspect`, `:continue` and `:quit` drive it while it
+  runs.
 
 ### Changed
 
@@ -65,6 +68,14 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   recognition rewrites it: the second input of a session is recognized against the
   automaton the first input left behind, and reloading the program restores it. The
   non-deterministic recognition is the exception, and it leaves the automaton untouched.
+- The **input lines of the interactive session** are read with the lexer of the language:
+  a bare token is one symbol, a quoted string is one symbol, an integer is one symbol,
+  the commas separate the symbols, and the comments are ignored. The reserved word
+  `epsilon` is refused the way the reference implementation refuses it.
+- The **symbols of the program** are computed once, when the program is loaded, and they
+  are the ones the completion offers.
+- The **unexpected token of an input line** is named by the class of the token, and not
+  by the identity of the object the reference implementation prints.
 
 ## [3.0.1] - 2026-11-17
 

@@ -3,13 +3,15 @@
 # The build of a release. The workflow runs on a tag of the shape vX.Y.Z: it
 # builds the binary of every target of the matrix on the runners of GitHub,
 # packages it with the files of the project, and publishes the archives in
-# the release of the tag.
+# the release of the tag. It can also be run by hand on a tag, to build the
+# archives again without moving the tag.
 
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write

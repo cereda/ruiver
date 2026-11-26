@@ -166,11 +166,11 @@ pub enum RuntimeError {
     NoInput,
 
     /// The run exhausted its fuel budget.
-    #[error("fuel exhausted: {0}")]
+    #[error("{0}")]
     FuelExhausted(String),
 
     /// The closure of the internal transitions did not terminate.
-    #[error("epsilon closure did not terminate: {0}")]
+    #[error("{0}")]
     EpsilonClosure(String),
 }
 

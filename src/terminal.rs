@@ -77,6 +77,31 @@ impl Default for ReplOptions {
     }
 }
 
+impl ReplOptions {
+    /// The options of a session that takes everything it may from the
+    /// environment.
+    ///
+    /// The environment names the root of the state directory of the XDG
+    /// specification and the home directory of the user, and the two are what
+    /// the path of the history file is built from.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::terminal::ReplOptions;
+    ///
+    /// let options = ReplOptions::from_environment();
+    /// assert!(options.show_banner);
+    /// ```
+    pub fn from_environment() -> Self {
+        ReplOptions {
+            state_home: std::env::var("XDG_STATE_HOME").ok(),
+            home: std::env::var("HOME").ok(),
+            ..ReplOptions::default()
+        }
+    }
+}
+
 /// The path of the history file of the session.
 ///
 /// The state root of the XDG specification is honoured; with it unset, the XDG

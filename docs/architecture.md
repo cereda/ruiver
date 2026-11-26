@@ -193,12 +193,11 @@ The crate depends on a small number of libraries, and every one of them earns it
 | `serde` | The serialization of the data model, so that a program may be loaded from and saved to a structured format. |
 | `thiserror` | The error enums: the failures of the parser and of the loader carry their position, and the failures of the interpreter carry their cause. |
 | `clap` | The command line: the subcommands, the options and the usage summaries. |
+| `clap_complete` | The generation of the shell completions of the command line, which the reference implementation gets from Clikt. |
 | `reedline` | The line editor of the interactive session: the counterpart of JLine in the reference implementation. It offers the completion and the highlighting adapters and the persistent, file-backed history. |
 | `nu-ansi-term` | The colours of the line being edited: the styles of the spans the highlighter finds. |
 
-The generation of the shell completions of the command line, which the reference
-implementation gets from Clikt, is the work of the `clap_complete` crate, and it is not
-used yet.
+Everything else is the Rust standard library.
 
 ## The conventions of the code
 

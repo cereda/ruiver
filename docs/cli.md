@@ -4,17 +4,36 @@ The tool is `quiver-rs`. It has three subcommands, and a bare invocation prints 
 summary of the surface and ends successfully.
 
 ```text
-Usage: quiver-rs [COMMAND]
+Usage: quiver-rs [OPTIONS] [COMMAND]
+
 Commands:
   run      Run a Quiver program over an input
   inspect  Summarize a Quiver program
   repl     Start the interactive session
-  help     Print this message or the help of the given subcommand(s)
 
 Options:
-  -h, --help     Print help
-  -V, --version  Print version
+      --generate-completion <SHELL>  Generate the completion of the command line for a shell [possible values: bash, elvish, fish, powershell, zsh]
+  -h, --help                         Print help
+  -V, --version                      Print version
 ```
+
+A command line that is malformed is a mistake of the user: the summary of the surface
+goes with the failure, the failure is reported on the standard error stream, and the
+command ends with the status `1`.
+
+### The completion of the command line
+
+The `--generate-completion` option writes the completion of the command line for a shell
+on the standard output stream:
+
+```console
+$ quiver-rs --generate-completion zsh > ~/.zfunc/_quiver-rs
+```
+
+The shells are the ones the tool knows: `bash`, `elvish`, `fish`, `powershell` and
+`zsh`. The completion is the one of the library of the command line, and it is not the
+one of the reference implementation: the two tools use different libraries, and the
+completion of each of them is the one its own library writes.
 
 ## `run`
 
@@ -104,8 +123,25 @@ Starts the interactive session.
 Usage: quiver-rs repl [OPTIONS]
 
 Options:
-      --load <FILE>  The Quiver source file to load before the session starts
-  -h, --help         Print help
+      --no-history      Keep no history of the session on disk
+      --history <PATH>  The file the history of the session is kept in
+      --load <FILE>     The Quiver source file to load before the session starts
+      --no-banner       Open the session with no banner
+      --color           Paint the output, even when it does not go to a terminal
+      --no-color        Never paint the output
+  -h, --help            Print help
+```
+
+The two choices of the colours contradict each other, and a command line that takes both
+is a mistake of the user:
+
+```console
+$ quiver-rs repl --color --no-color
+error: --color and --no-color cannot be used together
+
+Usage: quiver-rs repl [OPTIONS]
+
+For more information, try '--help'.
 ```
 
 The session reads the commands it recognizes, one per line, and prints the prompt
@@ -208,6 +244,9 @@ The history refuses a line that repeats the last line it holds, a blank line and
 that begins with a space, and it keeps five thousand lines in memory and ten thousand in
 the file.
 
+The `--history` option names the file the history is kept in, and `--no-history` keeps
+the history of the session in memory alone, so that nothing is written on the disk.
+
 A session that is piped is not a terminal: the lines are read as they are, and the prompt
 is printed before every one of them, so that a transcript of a session that is piped is a
 transcript of the session, byte for byte.
@@ -218,3 +257,9 @@ The output of the tool is painted when it goes to a terminal, and it is left alo
 it is piped, so a transcript of a session that is piped is a transcript of the session,
 byte for byte. The environment variable `NO_COLOR` forbids the colours whenever it is
 present and not empty, and the terminal kind `dumb` forbids them as well.
+
+The `--color` and `--no-color` options of the interactive session are the choice of the
+user, and the choice wins: `--color` paints the output even when `NO_COLOR` is set and
+even when the output is piped, and `--no-color` leaves it plain even when the output
+goes to a terminal.
+

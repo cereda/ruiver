@@ -173,3 +173,218 @@ fn the_repl_command_reads_its_commands_from_the_standard_input() {
         "the session must say goodbye: {stdout}"
     );
 }
+
+#[test]
+fn the_repl_command_opens_with_no_banner() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let path = example("abn");
+    let mut child = quiver()
+        .arg("repl")
+        .arg("--load")
+        .arg(&*path.to_string_lossy())
+        .arg("--no-banner")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the session must start");
+    child
+        .stdin
+        .as_mut()
+        .expect("the input of the session must be writable")
+        .write_all(b":quit\n")
+        .expect("the commands must be written");
+    let output = child.wait_with_output().expect("the session must end");
+    assert!(output.status.success(), "the session must succeed");
+    let stdout = stdout_of(&output);
+    assert!(
+        !stdout.contains("Quiver REPL"),
+        "the session must open with no banner: {stdout}"
+    );
+}
+
+#[test]
+fn the_repl_command_keeps_the_history_in_the_file_it_is_given() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory =
+        std::env::temp_dir().join(format!("quiver-cli-history-{}-named", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("the directory must be there");
+    let file = directory.join("history");
+
+    let path = example("abn");
+    let mut child = quiver()
+        .arg("repl")
+        .arg("--load")
+        .arg(&*path.to_string_lossy())
+        .arg("--history")
+        .arg(&*file.to_string_lossy())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the session must start");
+    child
+        .stdin
+        .as_mut()
+        .expect("the input of the session must be writable")
+        .write_all(b":rules\n:quit\n")
+        .expect("the commands must be written");
+    let output = child.wait_with_output().expect("the session must end");
+    assert!(output.status.success(), "the session must succeed");
+
+    let history = std::fs::read_to_string(&file).expect("the history must be there");
+    assert!(
+        history.contains(":rules"),
+        "the history must hold the lines of the session: {history}"
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn the_repl_command_keeps_no_history_when_it_is_told_not_to() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory =
+        std::env::temp_dir().join(format!("quiver-cli-history-{}-none", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("the directory must be there");
+    let file = directory.join("history");
+
+    let path = example("abn");
+    let mut child = quiver()
+        .arg("repl")
+        .arg("--load")
+        .arg(&*path.to_string_lossy())
+        .arg("--history")
+        .arg(&*file.to_string_lossy())
+        .arg("--no-history")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the session must start");
+    child
+        .stdin
+        .as_mut()
+        .expect("the input of the session must be writable")
+        .write_all(b":rules\n:quit\n")
+        .expect("the commands must be written");
+    let output = child.wait_with_output().expect("the session must end");
+    assert!(output.status.success(), "the session must succeed");
+    assert!(!file.exists(), "the session must keep no history on disk");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn the_repl_command_paints_the_output_when_it_is_told_to() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let path = example("abn");
+    let mut child = quiver()
+        .arg("repl")
+        .arg("--load")
+        .arg(&*path.to_string_lossy())
+        .arg("--color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the session must start");
+    child
+        .stdin
+        .as_mut()
+        .expect("the input of the session must be writable")
+        .write_all(b":quit\n")
+        .expect("the commands must be written");
+    let output = child.wait_with_output().expect("the session must end");
+    assert!(output.status.success(), "the session must succeed");
+    assert!(
+        stdout_of(&output).contains('\u{1b}'),
+        "the session must paint the output: {}",
+        stdout_of(&output).escape_debug()
+    );
+}
+
+#[test]
+fn the_repl_command_leaves_the_output_alone_when_it_is_told_not_to_paint_it() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let path = example("abn");
+    let mut child = quiver()
+        .arg("repl")
+        .arg("--load")
+        .arg(&*path.to_string_lossy())
+        .arg("--no-color")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the session must start");
+    child
+        .stdin
+        .as_mut()
+        .expect("the input of the session must be writable")
+        .write_all(b":quit\n")
+        .expect("the commands must be written");
+    let output = child.wait_with_output().expect("the session must end");
+    assert!(output.status.success(), "the session must succeed");
+    assert!(
+        !stdout_of(&output).contains('\u{1b}'),
+        "the session must leave the output alone: {}",
+        stdout_of(&output).escape_debug()
+    );
+}
+
+#[test]
+fn the_repl_command_refuses_the_two_choices_of_the_colours() {
+    let output = run_cli(&["repl", "--color", "--no-color"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains("--color and --no-color cannot be used together"),
+        "the failure must be reported: {stderr}"
+    );
+}
+
+#[test]
+fn a_usage_failure_ends_with_the_status_one() {
+    let output = run_cli(&["repl", "--nonsense"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr_of(&output).contains("error:"),
+        "the failure must be reported: {}",
+        stderr_of(&output)
+    );
+}
+
+#[test]
+fn the_completion_of_the_command_line_is_generated_for_a_shell() {
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        let output = run_cli(&["--generate-completion", shell]);
+        assert!(
+            output.status.success(),
+            "the completion of {shell} must be generated"
+        );
+        assert!(
+            !stdout_of(&output).is_empty(),
+            "the completion of {shell} must not be empty"
+        );
+    }
+}
+
+#[test]
+fn the_completion_of_the_command_line_is_not_generated_for_an_unknown_shell() {
+    let output = run_cli(&["--generate-completion", "nonesuch"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr_of(&output).contains("invalid value"),
+        "the failure must be reported: {}",
+        stderr_of(&output)
+    );
+}

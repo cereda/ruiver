@@ -66,6 +66,13 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   (`$XDG_STATE_HOME/quiver/repl-history`, and `$HOME/.local/state/quiver/repl-history`
   when the environment names no state directory). The file has the shape of the file of
   the reference implementation, so that the two implementations share it.
+- The **options of the interactive session**: `--no-history` keeps the history of the
+  session in memory alone, `--history` names the file the history is kept in,
+  `--no-banner` opens the session with no banner, and `--color` and `--no-color` are the
+  choice of the user about the colours. The two choices of the colours contradict each
+  other, and a command line that takes both is reported as a mistake of the user.
+- The **completion of the command line**, which is generated for `bash`, `elvish`,
+  `fish`, `powershell` and `zsh` by the `--generate-completion` option.
 
 ### Changed
 
@@ -98,6 +105,9 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   are the ones the completion offers.
 - The **unexpected token of an input line** is named by the class of the token, and not
   by the identity of the object the reference implementation prints.
+- The **usage failures of the command line** end the process with the status `1`, and not
+  with the status `2` of the library of the command line. The help and the version end
+  the process with the status `0`.
 
 ## [3.0.1] - 2026-11-17
 

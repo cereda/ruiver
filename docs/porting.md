@@ -32,6 +32,45 @@ highlighting and the history of the interactive session. This implementation use
 completion, of the highlighting and of the history is the same; the library that
 implements the terminal is not.
 
+### The summaries of the surface are the ones of `clap`
+
+The reference implementation builds its usage summaries with Clikt, and this
+implementation builds them with `clap`. The two libraries lay the summaries out in
+different ways, and the wording of the failures of the command line is the wording of
+each of them:
+
+```text
+# The reference implementation:
+Usage: quiver repl [<options>]
+
+Error: --color and --no-color cannot be used together
+
+# This implementation:
+error: --color and --no-color cannot be used together
+
+Usage: quiver-rs repl [OPTIONS]
+
+For more information, try '--help'.
+```
+
+The status the process ends with is the same: a malformed command line ends with the
+status `1`, and the failure goes to the standard error stream.
+
+The reference implementation has no `help` subcommand, and this implementation has none
+either: the summaries are printed by the `--help` option.
+
+### The completion of the command line is the one of `clap`
+
+The reference implementation generates the completion of its command line with Clikt,
+and this implementation generates it with `clap_complete`. The two generators write
+different scripts, and the scripts are the ones of their own libraries.
+
+The shells are the ones of the library of the command line: `bash`, `elvish`, `fish`,
+`powershell` and `zsh`. The reference implementation offers `bash`, `zsh` and `fish`,
+and it falls back to the completion of `bash` when the user names a shell it does not
+know; this implementation refuses a shell it does not know, and reports it as a
+malformed command line.
+
 ### The reports of the strategies spell the kinds differently
 
 The reference implementation prints the kind of a strategy with the name of the enum
@@ -59,6 +98,31 @@ The position is the one of the reference implementation: the structural tokens a
 shared values there, and they carry no position of their own, so a failure that points
 at one of them is reported at the origin.
 
+## The parity of the interactive session
+
+The interactive session is at the parity of the reference one.
+
+| Feature | Reference implementation | Here |
+|---|---|---|
+| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, in the registry of the commands |
+| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the same |
+| Prompt | `quiver> ` and `quiver-debug> ` | the same |
+| Banner | three lines, suppressible with `--no-banner` | the same |
+| Completion | four lanes: commands, arguments, files and symbols | the same four lanes |
+| Highlighting | five kinds of span: command, comment, string, keyword and number | the same five kinds |
+| History | a file at `$XDG_STATE_HOME/quiver/repl-history`, with `--history` and `--no-history` | the same file, with the same options |
+| Options | `--load`, `--no-history`, `--history`, `--no-banner`, `--color`, `--no-color` | the same six options |
+
+The line editing, the completion, the highlighting and the history are the ones of the
+reference implementation, and the history file has the same shape (the time the line
+was entered, a colon and the line itself), so that the two implementations share it.
+The options of the session are the ones of the reference implementation, and the two
+choices of the colours contradict each other in the same way:
+
+```text
+--color and --no-color cannot be used together
+```
+
 ## The differences that are still to be closed
 
 The following gaps are known, and they are the work that remains for the port to be
@@ -82,23 +146,6 @@ The reference implementation refuses two constructs where they may not appear, a
   fresh-state() is a generator: it mints a new state, so it may not be used as a pattern
   ```
 
-### The interactive session is a subset of the reference one
-
-| Feature | Reference implementation | Here |
-|---|---|---|
-| Commands | `:load`, `:rules`, `:strategy`, `:trace`, `:nondet`, `:step`, `:recognize`, `:debug`, `:reset`, `:quit`, `:exit`, `:help` | the same, in the registry of the commands |
-| Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the same |
-| Prompt | `quiver> ` and `quiver-debug> ` | the same |
-| Banner | three lines, suppressible with `--no-banner` | three lines, not suppressible |
-| Completion | four lanes: commands, arguments, files and symbols | the same four lanes |
-| Highlighting | five kinds of span: command, comment, string, keyword and number | the same five kinds |
-| History | a file at `$XDG_STATE_HOME/quiver/repl-history`, with `--history` and `--no-history` | the same file, without the options |
-| Options | `--load`, `--no-history`, `--history`, `--no-banner`, `--color`, `--no-color` | `--load` alone |
-
-The terminal layer is in place: the line editing, the completion, the highlighting and
-the history are the ones of the reference implementation, and the history file has the
-same shape (the time the line was entered, a colon and the line itself), so that the
-two implementations share it. The options of the session are the work that remains.
 
 ### The report of `inspect` is a reduced one
 
@@ -228,6 +275,10 @@ error: line 0:col 0: Invalid FSM mapping: expected a state
 `clap` exits with the status `2` when the command line is malformed, and the reference
 implementation, which uses Clikt, exits with the status `1`.
 
+**Closed.** The command line is parsed with `try_parse`, and the failure of the parse
+ends the process with the status `1`, the way the reference implementation ends it.
+The help and the version are not failures, and they end the process with the status `0`.
+
 ### The rule index is rebuilt on every step
 
 The reference implementation builds the index of the rules once, when the program is
@@ -306,7 +357,8 @@ The work is split into the following changes, and every change is a branch of it
 6. ~~The terminal layer: the line editing, the completion, the highlighting and the
    history.~~
    **Done.**
-7. The options of the interactive session and the generation of the shell completions.
+7. ~~The options of the interactive session and the generation of the shell completions.~~
+   **Done.**
 8. The tests of the interactive session, compared against the reference implementation.
 
 The differences above are closed by the following changes, one per difference:
@@ -323,3 +375,4 @@ The differences above are closed by the following changes, one per difference:
 | The automaton of the session was restored before every recognition | **Closed:** the recognition rewrites the automaton of the program, and the session keeps it between the recognitions. |
 | The input lines were tokenized by hand | **Closed:** the line is read with the lexer of the language. |
 | The symbols of the program were computed on every command | **Closed:** the symbols are computed when the program is loaded. |
+| The usage errors exit with the status two | **Closed:** a malformed command line ends the process with the status one. |

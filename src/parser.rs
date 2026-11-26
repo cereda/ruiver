@@ -980,7 +980,273 @@ impl Parser {
 }
 
 /// Walks over the declarations of a program, checking restricted terms.
+///
+/// The walk checks the two terms whose meaning is restricted: the reserved word
+/// `epsilon`, which denotes the internal marker or a state, and the generator
+/// `fresh-state()`, which mints a new state and is therefore no pattern. The
+/// walk also normalizes the places where the reserved word denotes a state, so
+/// that the loader reads them as the names of the states they are.
 fn check_program(decls: Vec<Decl>) -> Result<Vec<Decl>, QuiverError> {
-    let _ = decls;
-    Ok(decls)
+    let mut walked = Vec::with_capacity(decls.len());
+    for decl in decls {
+        walked.push(match decl {
+            Decl::Fsm {
+                start,
+                accepting,
+                mapping,
+                strategy_label,
+                input,
+            } => {
+                let mut entries = Vec::with_capacity(mapping.len());
+                for entry in mapping {
+                    let entry = walk_terms(entry, Role::Term, false)?;
+                    if !matches!(entry, Expr::Arrow { .. }) {
+                        return Err(QuiverError::syntax(
+                            0,
+                            0,
+                            "Invalid FSM mapping: expected (state, symbol) -> (state, value)",
+                        ));
+                    }
+                    entries.push(entry);
+                }
+                Decl::Fsm {
+                    start,
+                    accepting,
+                    mapping: entries,
+                    strategy_label,
+                    input,
+                }
+            }
+            Decl::RuleDecl { rule } => Decl::RuleDecl {
+                rule: walk_rule_terms(rule)?,
+            },
+            Decl::StrategyDecl { strategy } => Decl::StrategyDecl {
+                strategy: Strategy {
+                    rules: walk_rule_terms_list(strategy.rules)?,
+                    ..strategy
+                },
+            },
+            Decl::IncludeDecl { path } => Decl::IncludeDecl { path },
+        });
+    }
+    Ok(walked)
 }
+
+/// The role a term plays in a program.
+///
+/// The role decides what the reserved word `epsilon` may denote there. The
+/// marker is legal in the symbol slot of a transition, and nowhere else; a state
+/// may be named `epsilon`, since a state name is never a symbol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Role {
+    /// The state name of a transition.
+    State,
+
+    /// The symbol of a transition: the slot where the internal marker lives.
+    Symbol,
+
+    /// The value of a transition.
+    Value,
+
+    /// The key of a transition: the pair `(state, symbol)`.
+    Key,
+
+    /// The target of a transition: the pair `(state, value)`.
+    Target,
+
+    /// A pattern: the shape of a rule or of a clause.
+    Pattern,
+
+    /// Any other term.
+    Term,
+}
+
+/// The role the children of a term inherit from the role of the term itself.
+fn child_role(role: Role) -> Role {
+    if role == Role::Value {
+        Role::Value
+    } else {
+        Role::Term
+    }
+}
+
+/// Walks over the rules of a strategy, checking the restricted terms.
+fn walk_rule_terms_list(rules: Vec<Rule>) -> Result<Vec<Rule>, QuiverError> {
+    let mut walked = Vec::with_capacity(rules.len());
+    for rule in rules {
+        walked.push(walk_rule_terms(rule)?);
+    }
+    Ok(walked)
+}
+
+/// Walks over the terms of a rule, checking the restricted terms.
+fn walk_rule_terms(rule: Rule) -> Result<Rule, QuiverError> {
+    Ok(Rule {
+        pattern: walk_terms(rule.pattern, Role::Pattern, true)?,
+        guard: match rule.guard {
+            Some(guard) => Some(walk_terms(guard, Role::Term, false)?),
+            None => None,
+        },
+        clauses: walk_clause_terms(rule.clauses)?,
+    })
+}
+
+/// Walks over the terms of the clauses, checking the restricted terms.
+fn walk_clause_terms(clauses: Vec<Clause>) -> Result<Vec<Clause>, QuiverError> {
+    let mut walked = Vec::with_capacity(clauses.len());
+    for clause in clauses {
+        walked.push(Clause {
+            left: walk_terms(clause.left, Role::Pattern, true)?,
+            right: walk_clause_right_terms(clause.right)?,
+        });
+    }
+    Ok(walked)
+}
+
+/// Walks over the right-hand side of a clause, checking the restricted terms.
+fn walk_clause_right_terms(right: ClauseRight) -> Result<ClauseRight, QuiverError> {
+    Ok(match right {
+        ClauseRight::Rhs { expr } => ClauseRight::Rhs {
+            expr: walk_terms(expr, Role::Term, false)?,
+        },
+        ClauseRight::Block { clauses } => ClauseRight::Block {
+            clauses: walk_clause_terms(clauses)?,
+        },
+        ClauseRight::Sweep { clauses } => ClauseRight::Sweep {
+            clauses: walk_clause_terms(clauses)?,
+        },
+        ClauseRight::Wildcard => ClauseRight::Wildcard,
+    })
+}
+
+/// Walks over a term, checking the terms whose meaning is restricted.
+///
+/// An arrow is a transition, and its sides are the key and the target of that
+/// transition: the key is the pair `(state, symbol)`, and the target is the
+/// pair `(state, value)`. The reserved word denotes the internal marker in the
+/// symbol slot, a state named `epsilon` in the state slot, and it is an error
+/// everywhere else. The generator mints a new state, so it is an error anywhere
+/// in a pattern: the flag keeps the context of the pattern alive through the
+/// shapes a pattern may take, and the shapes that are evaluated rather than
+/// matched, such as an arithmetic term or the body of a function, drop it.
+fn walk_terms(expr: Expr, role: Role, in_pattern: bool) -> Result<Expr, QuiverError> {
+    match expr {
+        Expr::Epsilon => match role {
+            // (a state may be named `epsilon`: the name is the plain name of
+            //  the state, and not the internal marker)
+            Role::State => Ok(Expr::sym(Label::INTERNAL_NAME)),
+            Role::Symbol => Ok(Expr::Epsilon),
+            _ => Err(QuiverError::syntax(0, 0, RESERVED_EPSILON)),
+        },
+        Expr::FreshState => {
+            if role == Role::Pattern || in_pattern {
+                Err(QuiverError::syntax(0, 0, RESERVED_FRESH_STATE))
+            } else {
+                Ok(Expr::FreshState)
+            }
+        }
+        Expr::Pair { left, right } => walk_pair_terms(*left, *right, role, in_pattern),
+        Expr::Arrow { left, right } => Ok(Expr::Arrow {
+            left: Box::new(walk_terms(*left, Role::Key, in_pattern)?),
+            right: Box::new(walk_terms(*right, Role::Target, in_pattern)?),
+        }),
+        Expr::Bind { var_name, expr } => Ok(Expr::Bind {
+            var_name,
+            expr: Box::new(walk_terms(*expr, role, in_pattern)?),
+        }),
+        Expr::Seq { items } => {
+            let mut walked = Vec::with_capacity(items.len());
+            for item in items {
+                walked.push(walk_terms(item, child_role(role), in_pattern)?);
+            }
+            Ok(Expr::Seq { items: walked })
+        }
+        Expr::Plus { left, right } => Ok(Expr::Plus {
+            left: Box::new(walk_terms(*left, child_role(role), false)?),
+            right: Box::new(walk_terms(*right, child_role(role), false)?),
+        }),
+        Expr::Minus { left, right } => Ok(Expr::Minus {
+            left: Box::new(walk_terms(*left, child_role(role), false)?),
+            right: Box::new(walk_terms(*right, child_role(role), false)?),
+        }),
+        Expr::App { fn_, arg } => Ok(Expr::App {
+            fn_: Box::new(walk_terms(*fn_, child_role(role), false)?),
+            arg: Box::new(walk_terms(*arg, child_role(role), false)?),
+        }),
+        Expr::Emit { expr } => Ok(Expr::Emit {
+            expr: Box::new(walk_terms(*expr, child_role(role), false)?),
+        }),
+        Expr::Fun { params, body } => Ok(Expr::Fun {
+            params,
+            body: Box::new(walk_terms(*body, Role::Value, false)?),
+        }),
+        other => Ok(other),
+    }
+}
+
+/// Walks over a pair, checking the terms whose meaning is restricted.
+///
+/// The pair of pairs is the shape of a transition, and a pair in a pattern is
+/// the key of a transition: the walk reads the shape the term has in the place
+/// it occupies.
+fn walk_pair_terms(
+    left: Expr,
+    right: Expr,
+    role: Role,
+    in_pattern: bool,
+) -> Result<Expr, QuiverError> {
+    let pair_of_pairs = matches!(left, Expr::Pair { .. }) && matches!(right, Expr::Pair { .. });
+    match role {
+        Role::Key => Ok(Expr::Pair {
+            left: Box::new(walk_terms(left, Role::State, in_pattern)?),
+            right: Box::new(walk_terms(right, Role::Symbol, in_pattern)?),
+        }),
+        Role::Target => Ok(Expr::Pair {
+            left: Box::new(walk_terms(left, Role::State, in_pattern)?),
+            right: Box::new(walk_terms(right, Role::Value, in_pattern)?),
+        }),
+        Role::Value => Ok(Expr::Pair {
+            left: Box::new(walk_terms(left, Role::Value, false)?),
+            right: Box::new(walk_terms(right, Role::Value, false)?),
+        }),
+        Role::Pattern => {
+            if pair_of_pairs {
+                // (the pair of pairs is the shape of a transition)
+                Ok(Expr::Pair {
+                    left: Box::new(walk_terms(left, Role::Key, true)?),
+                    right: Box::new(walk_terms(right, Role::Target, true)?),
+                })
+            } else {
+                // (a key of a transition: `(state, symbol)`)
+                Ok(Expr::Pair {
+                    left: Box::new(walk_terms(left, Role::State, true)?),
+                    right: Box::new(walk_terms(right, Role::Symbol, true)?),
+                })
+            }
+        }
+        _ => {
+            if pair_of_pairs {
+                // (the pair of pairs is the shape of a transition)
+                Ok(Expr::Pair {
+                    left: Box::new(walk_terms(left, Role::Key, in_pattern)?),
+                    right: Box::new(walk_terms(right, Role::Target, in_pattern)?),
+                })
+            } else {
+                Ok(Expr::Pair {
+                    left: Box::new(walk_terms(left, child_role(role), in_pattern)?),
+                    right: Box::new(walk_terms(right, child_role(role), in_pattern)?),
+                })
+            }
+        }
+    }
+}
+
+/// The message reported when the reserved word `epsilon` appears where it may
+/// not.
+const RESERVED_EPSILON: &str =
+    "epsilon is reserved: it denotes the internal transition; write \"epsilon\" for the symbol";
+
+/// The message reported when the generator `fresh-state()` appears where it may
+/// not.
+const RESERVED_FRESH_STATE: &str =
+    "fresh-state() is a generator: it mints a new state, so it may not be used as a pattern";

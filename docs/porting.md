@@ -146,6 +146,13 @@ The reference implementation refuses two constructs where they may not appear, a
   fresh-state() is a generator: it mints a new state, so it may not be used as a pattern
   ```
 
+**Closed.** The parser walks over the declarations of the program after it has parsed
+them, and it checks the terms whose meaning is restricted. The walk knows the role
+every term plays, and the role decides what the reserved word may denote there: the
+marker in the symbol slot of a transition, a state named `epsilon` in the state slot,
+and an error everywhere else. The generator is refused everywhere in a pattern, and
+accepted everywhere else.
+
 
 ### The report of `inspect` is a reduced one
 
@@ -270,6 +277,10 @@ true
 error: line 0:col 0: Invalid FSM mapping: expected a state
 ```
 
+**Closed.** The walk over the program knows the state slots of the transitions, and it
+reads the reserved word there as the name of the state it names. The loader therefore
+reads the program the way the reference implementation reads it.
+
 ### The usage errors exit with the status two
 
 `clap` exits with the status `2` when the command line is malformed, and the reference
@@ -367,12 +378,12 @@ The differences above are closed by the following changes, one per difference:
 
 | Difference | Change |
 |---|---|
-| The restricted terms are not checked | The `check_program` of the parser checks the reserved word `epsilon` and the generator `fresh-state()`. |
+| The restricted terms are not checked | **Closed:** the `check_program` of the parser checks the reserved word `epsilon` and the generator `fresh-state()`. |
 | The failures of the loader lose their position | The failures keep their line and column on the way from the loader to the command line. |
 | The failures of a rule are swallowed | **Closed:** the matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
 | The cycle is reported from another state | **Closed:** the states are explored in the order they are discovered. |
 | The closure is not told apart from the fuel | The closure reports its own failure, with the number of the internal steps it took. |
-| A state named `epsilon` is refused | The mapping of the header accepts the reserved word where a state name is expected. |
+| A state named `epsilon` is refused | **Closed:** the mapping of the header accepts the reserved word where a state name is expected. |
 | The rule index is rebuilt on every step | **Closed:** the index is built once, when the program is loaded. |
 | The automaton of the session was restored before every recognition | **Closed:** the recognition rewrites the automaton of the program, and the session keeps it between the recognitions. |
 | The input lines were tokenized by hand | **Closed:** the line is read with the lexer of the language. |

@@ -73,6 +73,10 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   other, and a command line that takes both is reported as a mistake of the user.
 - The **completion of the command line**, which is generated for `bash`, `elvish`,
   `fish`, `powershell` and `zsh` by the `--generate-completion` option.
+- The **check of the restricted terms**: the reserved word `epsilon` is refused where it
+  may not appear, and the generator `fresh-state()` is refused in a pattern. A state may
+  be named after the reserved word, and the loader reads it as the name of the state it
+  names.
 - The **transcripts of the interactive session**: sixteen scenarios of a session are
   checked against the transcripts of the reference implementation, byte for byte. The
   transcripts are data of the test suite, and the test that regenerates them needs the

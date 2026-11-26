@@ -120,6 +120,7 @@ The session reads the commands it recognizes, one per line, and prints the promp
 | `:nondet on\|off` | Enable or disable the non-deterministic recognition. |
 | `:step <input>` | Recognize an input and print the trace. |
 | `:recognize [<input>]` | Recognize an input and print `true` or `false`. |
+| `:debug <input>` | Start the step-by-step walk over an input. |
 | `:reset` | Clear all rules and the automaton. |
 | `:quit`, `:exit` | Exit the session. |
 | `:help` | Show the help of the session. |
@@ -128,15 +129,34 @@ Any other line is treated as an input to recognize against the loaded automaton.
 is a list of symbols: a bare token is one symbol, a quoted string is one symbol, and the
 commas separate them.
 
+While the debug mode runs, the prompt is `quiver-debug> ` and the session answers the
+commands of the debug mode alone:
+
+| Command | Effect |
+|---|---|
+| `:step` | Step one symbol of the input. |
+| `:inspect` | Report the state of the automaton, the position in the input and the result. |
+| `:continue`, `:c` | Run the rest of the input in one go. |
+| `:quit`, `:exit` | Leave the debug mode and go back to the session. |
+| `:help` | Show the help of the debug mode. |
+
 ```console
-$ quiver-rs repl --load program.quiver
+$ quiver-rs repl --load abn.quiver
 Quiver REPL: a term rewriting language for adaptive automata
 Type :help for commands, :quit to exit.
+
+Loaded abn.quiver: 5 rule(s), 0 strategy(ies)
+  FSM: start=q0, accepting=q2
+  mapping: 3 transition(s)
+  input: (none declared; give one on the command line)
 quiver> :rules
-Loaded rules (2):
-  [0] (q0,a) -> ($x,$n) => { 1 clause(s) }
-  [1] (q0,b) -> ($x,$n) => { 1 clause(s) }
-Active strategy: First (2 rules)
+Loaded rules (5):
+  [0] (q0,a) -> ($x,$n) => { 3 clause(s) }
+  [1] (q0,b) -> ($x,1) => { 1 clause(s) }
+  [2] (q0,b) -> ($x,$n) => { 2 clause(s) }
+  [3] (q1,b) -> ($x,1) => { 1 clause(s) }
+  [4] (q1,b) -> ($x,$n) => { 1 clause(s) }
+Active strategy: FIRST (5 rules)
 quiver> a, b
 true
 quiver> :quit

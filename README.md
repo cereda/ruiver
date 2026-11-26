@@ -80,6 +80,7 @@ The session reads the commands it recognizes, one per line:
 | `:nondet on\|off` | Enable or disable the non-deterministic recognition. |
 | `:step <input>` | Recognize an input and print the trace. |
 | `:recognize [<input>]` | Recognize an input and print `true` or `false`. |
+| `:debug <input>` | Start the step-by-step walk over an input. |
 | `:reset` | Clear all rules and the automaton. |
 | `:quit`, `:exit` | Exit the session. |
 | `:help` | Show the help of the session. |
@@ -87,6 +88,10 @@ The session reads the commands it recognizes, one per line:
 Any other line is treated as an input to recognize against the loaded automaton. An input
 is a list of symbols: a bare token is one symbol, a quoted string is one symbol, and the
 commas separate them.
+
+While the debug mode runs, the prompt is `quiver-debug> ` and the session answers the
+commands of the debug mode alone: `:step`, `:inspect`, `:continue` (`:c`), `:quit`
+(`:exit`) and `:help`.
 
 ## Using the library
 

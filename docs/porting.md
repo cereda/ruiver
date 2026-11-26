@@ -184,6 +184,11 @@ the empty argument denotes the empty input and cannot be combined with other sym
 This implementation passes the arguments of the command line to the interpreter as they
 are, so the empty argument is an empty symbol.
 
+**Closed.** The arguments of the command line are read the way the reference reads them:
+the empty argument alone is the empty input, and the empty argument combined with the
+other symbols is a mistake of the user, which is reported as a failure of the command
+line.
+
 ### The failures of the interpreter carry no position
 
 The failures of the parser and of the loader carry the line and the column of the place
@@ -442,3 +447,4 @@ The differences above are closed by the following changes, one per difference:
 | The report of `inspect` is a reduced one | **Closed:** the report is the one of the reference implementation, line for line. |
 | The failures of the mapping carry a position | **Closed:** the failure is reported at the origin, like the reference implementation reports it. |
 | The absence of an input carries a position | **Closed:** the absence of an input is a failure of its own, and it carries no position. |
+| The empty argument is not the empty input | **Closed:** the empty argument alone is the empty input, and it cannot be combined with the other symbols. |

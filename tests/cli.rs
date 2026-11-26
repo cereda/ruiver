@@ -388,3 +388,65 @@ fn the_completion_of_the_command_line_is_not_generated_for_an_unknown_shell() {
         stderr_of(&output)
     );
 }
+
+/// The path of a program that accepts the empty word.
+///
+/// The program is written in a directory of its own, so that the test does not
+/// depend on the machine it runs on.
+fn accepts_the_empty_word() -> std::path::PathBuf {
+    let directory =
+        std::env::temp_dir().join(format!("quiver-empty-argument-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("the directory is there");
+    let path = directory.join("empty.quiver");
+    std::fs::write(
+        &path,
+        "@fsm => {\n  start => q0\n  accepting => $seq [ q0 ]\n  mapping => {\n    (q0, a) -> (q1, 0)\n  }\n}\n",
+    )
+    .expect("the program is written");
+    path
+}
+
+#[test]
+fn the_empty_argument_denotes_the_empty_input() {
+    let path = accepts_the_empty_word();
+    let output = run_cli(&["run", "-i", &*path.to_string_lossy(), ""]);
+    assert!(
+        output.status.success(),
+        "the run must succeed: {}",
+        stderr_of(&output)
+    );
+    assert_eq!(stdout_of(&output), "true\n");
+    let _ = std::fs::remove_dir_all(path.parent().expect("the path has a parent"));
+}
+
+#[test]
+fn the_empty_argument_cannot_be_combined_with_the_other_symbols() {
+    let path = example("simple");
+    let output = run_cli(&["run", "-i", &*path.to_string_lossy(), "", "a"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains(
+            "the empty argument denotes the empty input and cannot be combined with other symbols"
+        ),
+        "the failure must be reported: {stderr}"
+    );
+}
+
+#[test]
+fn the_symbols_of_the_command_line_are_read_the_way_the_reference_reads_them() {
+    assert_eq!(quiver_rs::cli::input_of(&[]), Ok(None));
+    let symbols = vec!["a".to_string(), "b".to_string()];
+    assert_eq!(
+        quiver_rs::cli::input_of(&symbols).unwrap().unwrap(),
+        symbols.as_slice()
+    );
+    assert_eq!(
+        quiver_rs::cli::input_of(&["".to_string()])
+            .unwrap()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert!(quiver_rs::cli::input_of(&["".to_string(), "a".to_string()]).is_err());
+}

@@ -125,6 +125,9 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 - The **usage failures of the command line** end the process with the status `1`, and not
   with the status `2` of the library of the command line. The help and the version end
   the process with the status `0`.
+- The **empty argument** of the `run` command denotes the empty input, and it cannot be
+  combined with the other symbols: the command line that does it is reported as a
+  mistake of the user.
 
 ## [3.0.1] - 2026-11-17
 

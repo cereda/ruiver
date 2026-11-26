@@ -183,6 +183,7 @@ quiver-rs/
     ├── common/         the helpers shared by the integration tests
     ├── cli.rs          the tests of the command line
     ├── completion.rs   the tests of the completion of the session
+    ├── fuel.rs         the tests of the failures of the budget of a run
     ├── golden.rs       the tests of the transcripts of the session
     ├── highlighting.rs  the tests of the highlighting of the session
     ├── positions.rs    the tests of the positions the failures carry

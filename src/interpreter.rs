@@ -606,7 +606,8 @@ impl Fuel {
     pub fn consume(&mut self) -> Result<(), RuntimeError> {
         if self.remaining == 0 {
             return Err(RuntimeError::FuelExhausted(format!(
-                "Step budget exhausted after {} steps; possible non-termination. Increase --max-steps.",
+                "Step budget exhausted after {} steps; possible non-termination. \
+                 Increase --max-steps or check for infinite loops.",
                 self.taken
             )));
         }
@@ -2031,6 +2032,11 @@ impl Recognizer {
 }
 
 /// Takes the internal transitions that leave a state, until none left.
+///
+/// The closure counts its own steps, so that the failure it reports names the
+/// internal steps and not the steps of the whole run. The exhaustion of the
+/// budget inside the closure is the failure of the closure: the internal
+/// transitions did not come to an end.
 fn close_internally(
     state: &str,
     automaton: &mut Automaton,
@@ -2040,6 +2046,7 @@ fn close_internally(
     rule_index: Option<&RuleIndex>,
 ) -> Result<String, RuntimeError> {
     let mut current = state.to_string();
+    let start = fuel.taken;
     loop {
         let internal = automaton
             .transitions
@@ -2048,7 +2055,7 @@ fn close_internally(
         match internal {
             None => return Ok(current),
             Some(_) => {
-                let result = step(
+                let result = match step(
                     &current,
                     &Label::Internal,
                     automaton,
@@ -2056,7 +2063,10 @@ fn close_internally(
                     trace,
                     fuel,
                     rule_index,
-                )?;
+                ) {
+                    Ok(result) => result,
+                    Err(error) => return Err(closure_failure(error, fuel, start)),
+                };
                 match result.next_state {
                     Some(ns) => current = ns,
                     None => return Ok(current),
@@ -2066,7 +2076,27 @@ fn close_internally(
     }
 }
 
+/// Turns the failure of a step of the closure into the failure of the closure.
+///
+/// The exhaustion of the budget is the failure of the closure, and it names the
+/// internal steps the closure took. Every other failure is the failure of the
+/// step itself, and it reaches the command line as it is.
+fn closure_failure(error: RuntimeError, fuel: &Fuel, start: u64) -> RuntimeError {
+    match error {
+        RuntimeError::FuelExhausted(_) => RuntimeError::EpsilonClosure(format!(
+            "Epsilon closure did not terminate: the budget was exhausted \
+             after {} internal steps",
+            fuel.taken - start
+        )),
+        other => other,
+    }
+}
+
 /// Takes the internal transitions that leave the states of a frontier.
+///
+/// The closure counts its own steps, and the exhaustion of the budget inside it
+/// is the failure of the closure, the way it is in the closure of a single
+/// state.
 fn close_frontier_internally(
     frontier: &[FrontierState],
     strategy: Option<&Strategy>,
@@ -2080,6 +2110,7 @@ fn close_frontier_internally(
         rule_index,
     };
     let mut current = frontier.to_vec();
+    let start = fuel.taken;
     loop {
         let moved = current.iter().any(|fs| {
             fs.automaton
@@ -2101,14 +2132,17 @@ fn close_frontier_internally(
             } else {
                 for t in internals {
                     let mut path_automaton = fs.automaton.clone_automaton();
-                    let result = step_transition(
+                    let result = match step_transition(
                         t,
                         &fs.state,
                         &Label::Internal,
                         &mut path_automaton,
                         &options,
                         fuel,
-                    )?;
+                    ) {
+                        Ok(result) => result,
+                        Err(error) => return Err(closure_failure(error, fuel, start)),
+                    };
                     next.push(FrontierState {
                         state: result.next_state.unwrap_or_else(|| fs.state.clone()),
                         automaton: path_automaton,

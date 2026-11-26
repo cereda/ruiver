@@ -301,6 +301,20 @@ error: Epsilon closure did not terminate: the budget was exhausted after 10000 i
 error: fuel exhausted: Step budget exhausted after 10000 steps; possible non-termination. Increase --max-steps.
 ```
 
+**Closed.** The closure counts its own steps, and the exhaustion of the budget inside it
+is the failure of the closure, which names the internal steps it took:
+
+```text
+error: Epsilon closure did not terminate: the budget was exhausted after 10000 internal steps
+```
+
+The exhaustion of the budget outside the closure is the failure of the fuel, and it is
+reported as it is, with no prefix of its own:
+
+```text
+error: Step budget exhausted after 10000 steps; possible non-termination. Increase --max-steps or check for infinite loops.
+```
+
 ### A state named `epsilon` is refused
 
 The reserved word `epsilon` is legal where a state name is expected, since a state name
@@ -418,7 +432,7 @@ The differences above are closed by the following changes, one per difference:
 | The failures of the loader lose their position | **Closed:** the failures keep their line and column on the way from the loader to the command line. |
 | The failures of a rule are swallowed | **Closed:** the matcher tells a rule that does not match from a rule that fails, and the failure reaches the command line. |
 | The cycle is reported from another state | **Closed:** the states are explored in the order they are discovered. |
-| The closure is not told apart from the fuel | The closure reports its own failure, with the number of the internal steps it took. |
+| The closure is not told apart from the fuel | **Closed:** the closure reports its own failure, with the number of the internal steps it took. |
 | A state named `epsilon` is refused | **Closed:** the mapping of the header accepts the reserved word where a state name is expected. |
 | The rule index is rebuilt on every step | **Closed:** the index is built once, when the program is loaded. |
 | The automaton of the session was restored before every recognition | **Closed:** the recognition rewrites the automaton of the program, and the session keeps it between the recognitions. |

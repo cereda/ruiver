@@ -82,6 +82,10 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   the structural tokens carry no position of their own, so a failure that points at one
   of them is reported at the origin. The absence of an input is a failure of the run,
   and it carries no position at all.
+- The **failures of the budget of a run**: the exhaustion of the budget inside the
+  closure of the internal transitions is the failure of the closure, and it names the
+  internal steps the closure took. The exhaustion outside the closure is the failure of
+  the fuel, and it is reported with the wording of the reference implementation.
 - The **transcripts of the interactive session**: sixteen scenarios of a session are
   checked against the transcripts of the reference implementation, byte for byte. The
   transcripts are data of the test suite, and the test that regenerates them needs the

@@ -93,6 +93,11 @@ While the debug mode runs, the prompt is `quiver-debug> ` and the session answer
 commands of the debug mode alone: `:step`, `:inspect`, `:continue` (`:c`), `:quit`
 (`:exit`) and `:help`.
 
+On a terminal, the session edits the lines with a line editor, and it offers the
+completion of the commands, of their arguments, of the files and of the symbols of the
+program, the highlighting of the line being edited, and a history that outlives the
+session.
+
 ## Using the library
 
 The crate exposes the whole pipeline, so a program can be parsed, inspected and run
@@ -127,7 +132,9 @@ The modules of the library are:
 | `interpreter` | The matcher, the evaluator, the recognizer, the fuel and the rule index. |
 | `program` | The loader, the reports and the top-level `run_quiver` entry point. |
 | `session` | The state of an interactive session, without a terminal. |
-| `repl` | The commands of the interactive session and the loop that reads them. |
+| `repl` | The commands of the interactive session and the facade that dispatches them. |
+| `terminal` | The line editor of the interactive session, with the adapters of the completion and of the highlighting. |
+| `history` | The history of the interactive session and the file it is kept in. |
 | `colour` | The colours of the output and the policy that decides whether they are painted. |
 | `completion` | The completion lanes of the interactive session. |
 | `highlighting` | The kinds of span the interactive session paints in the line being edited. |
@@ -153,6 +160,9 @@ quiver-rs/
     ├── programs/       the test programs of the suite
     ├── common/         the helpers shared by the integration tests
     ├── cli.rs          the tests of the command line
+    ├── completion.rs   the tests of the completion of the session
+    ├── highlighting.rs  the tests of the highlighting of the session
+    ├── terminal.rs     the tests of the terminal layer and of the history
     └── examples.rs     the tests of the example programs
 ```
 

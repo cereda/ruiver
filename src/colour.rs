@@ -113,6 +113,19 @@ impl Palette {
         Palette { enabled }
     }
 
+    /// Whether the palette paints the lines it is given.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use quiver_rs::colour::Palette;
+    ///
+    /// assert!(!Palette::new(false).enabled());
+    /// ```
+    pub fn enabled(&self) -> bool {
+        self.enabled
+    }
+
     /// Paints a line with the colour of its role.
     ///
     /// A palette that does not paint returns the text of the line unchanged, so

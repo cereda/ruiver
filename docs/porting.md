@@ -90,10 +90,15 @@ The reference implementation refuses two constructs where they may not appear, a
 | Debug mode | `:debug` starts a step-by-step session with `:step`, `:inspect`, `:continue` and `:quit` | the same |
 | Prompt | `quiver> ` and `quiver-debug> ` | the same |
 | Banner | three lines, suppressible with `--no-banner` | three lines, not suppressible |
-| Completion | four lanes: commands, arguments, files and symbols | a stub |
-| Highlighting | five kinds of span: command, comment, string, keyword and number | a stub |
-| History | a file at `$XDG_STATE_HOME/quiver/repl-history`, with `--history` and `--no-history` | absent |
+| Completion | four lanes: commands, arguments, files and symbols | the same four lanes |
+| Highlighting | five kinds of span: command, comment, string, keyword and number | the same five kinds |
+| History | a file at `$XDG_STATE_HOME/quiver/repl-history`, with `--history` and `--no-history` | the same file, without the options |
 | Options | `--load`, `--no-history`, `--history`, `--no-banner`, `--color`, `--no-color` | `--load` alone |
+
+The terminal layer is in place: the line editing, the completion, the highlighting and
+the history are the ones of the reference implementation, and the history file has the
+same shape (the time the line was entered, a colon and the line itself), so that the
+two implementations share it. The options of the session are the work that remains.
 
 ### The report of `inspect` is a reduced one
 
@@ -298,8 +303,9 @@ The work is split into the following changes, and every change is a branch of it
 5. ~~The commands of the interactive session, with their aliases, their arguments and the
    exact wording of the help.~~
    **Done.**
-6. The terminal layer: the line editing, the completion, the highlighting and the
-   history.
+6. ~~The terminal layer: the line editing, the completion, the highlighting and the
+   history.~~
+   **Done.**
 7. The options of the interactive session and the generation of the shell completions.
 8. The tests of the interactive session, compared against the reference implementation.
 

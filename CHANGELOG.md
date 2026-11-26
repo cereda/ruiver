@@ -53,6 +53,19 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
   implementation, and the prompt is printed before every line the session reads, so that
   the transcript of a session that is piped is the transcript of the session, byte for
   byte.
+- The **terminal layer** of the interactive session: the lines are edited with a line
+  editor, and the session offers the completion, the highlighting and the history of the
+  reference implementation.
+- The **completion** of the interactive session, which knows four lanes: the name of a
+  command, the argument of a command, the name of a file and the symbols of the input.
+  The line and the place of the cursor decide the lane.
+- The **highlighting** of the line being edited, which paints five kinds of span: the
+  command, the comment, the string, the keyword of the language and the number.
+- The **history** of the interactive session: the lines of the session are kept in a file,
+  whose path follows the state directory of the XDG specification
+  (`$XDG_STATE_HOME/quiver/repl-history`, and `$HOME/.local/state/quiver/repl-history`
+  when the environment names no state directory). The file has the shape of the file of
+  the reference implementation, so that the two implementations share it.
 
 ### Changed
 

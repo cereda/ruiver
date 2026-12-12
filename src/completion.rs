@@ -7,9 +7,9 @@
 //! the files they load and the symbols of the loaded automaton.
 //!
 //! The module holds the policy of the completion: [`completion_at`] takes the text
-//! of the line, the position of the cursor and the symbols of the loaded program,
-//! and answers with the lane of the completion and the candidates it offers. The
-//! terminal layer turns the answer into the menu it shows.
+//! of the line, the position of the cursor and the symbols of the automaton of the
+//! loaded program, and answers with the lane of the completion and the candidates
+//! it offers. The terminal layer turns the answer into the menu it shows.
 //!
 //! The policy knows four lanes:
 //!

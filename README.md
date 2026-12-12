@@ -18,7 +18,7 @@ and the reference implementation keeps the name it was born with.
 ## The original Quiver
 
 The original Quiver is the Kotlin/JVM implementation of the same language, and it lives
-at <https://github.com/cereda/quiver>. This port mirrors its `3.0.1` release: the lexer,
+at <https://github.com/cereda/quiver>. This port mirrors its `3.0.2` release: the lexer,
 the parser, the interpreter, the command line and the interactive session behave the
 same way, and the outputs of the two implementations agree on every program of the suite
 of the reference implementation.
@@ -30,6 +30,37 @@ The documentation of the original Quiver is the reference of the language:
 
 This repository is a Rust-only project: the Kotlin/JVM implementation it mirrors lives in
 its own repository, and is never committed here.
+
+## The paper, and the other parts of the project
+
+The language is described in the paper *Quiver: a term-rewriting language for
+adaptive automata*, by Paulo Roberto Massa Cereda. The paper is a preprint, and
+its source is in the repository of the article:
+
+| Part | Where it is | Licence |
+|---|---|---|
+| **The paper** (source) | [`cereda/quiver-article`](https://github.com/cereda/quiver-article) | GPL-3.0-or-later |
+| **The formalisation** (Lean 4) | [`cereda/quiver-lean`](https://github.com/cereda/quiver-lean) | GPL-3.0-or-later |
+| **The reference implementation** (Kotlin) | [`cereda/quiver`](https://github.com/cereda/quiver) | GPL-3.0-or-later |
+| **This port** (Rust) | [`cereda/ruiver`](https://github.com/cereda/ruiver) | GPL-3.0-or-later |
+
+The Lean 4 formalisation is the one that accompanies the paper: it mechanises
+the semantics of the language, and the statements of the paper are consequences
+of its definitions.
+
+This port is **not** part of the paper's claims. The paper describes the
+language and the reference implementation, and says nothing of this port.
+
+### Citing this work
+
+The preprint is deposited on Zenodo, and every part of the project has a DOI:
+
+| Work | DOI |
+|---|---|
+| The paper (preprint) | *the DOI is added here once the deposit is published* |
+| This port | *the DOI is added here once the deposit is published* |
+| The reference implementation | *the DOI is added here once the deposit is published* |
+| The formalisation | *the DOI is added here once the deposit is published* |
 
 ## Requirements
 

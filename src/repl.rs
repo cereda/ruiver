@@ -90,7 +90,7 @@ impl ReplResult {
 ///
 /// The argument of a command is what the completion offers when the command is
 /// the last word of the line: the words of a fixed set, the name of a file, or
-/// the symbols of the program the session holds.
+/// the symbols of the automaton of the program the session holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplArgument {
     /// The command takes no argument.

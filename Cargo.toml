@@ -1,6 +1,6 @@
 [package]
 name = "ruiver"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2024"
 description = "A Rust implementation of Quiver, a term-rewriting language for adaptive automata"
 license = "GPL-3.0-or-later"

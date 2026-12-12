@@ -290,15 +290,16 @@ fn style_of(kind: HighlightKind) -> Style {
 /// The completer of the interactive session.
 ///
 /// The completer answers with the candidates of the policy of
-/// [`crate::completion`], and it holds the symbols of the loaded program, which
-/// the session refreshes after every command that may change them.
+/// [`crate::completion`], and it holds the symbols of the automaton of the
+/// loaded program, which the session refreshes after every command that may
+/// change them.
 pub struct QuiverCompleter {
-    /// The symbols of the loaded program.
+    /// The symbols of the automaton of the loaded program.
     symbols: Arc<Mutex<Vec<String>>>,
 }
 
 impl QuiverCompleter {
-    /// Builds a completer over the symbols of the program.
+    /// Builds a completer over the symbols of the automaton of the program.
     ///
     /// # Examples
     ///
@@ -314,7 +315,8 @@ impl QuiverCompleter {
         }
     }
 
-    /// The handle the session uses to refresh the symbols of the program.
+    /// The handle the session uses to refresh the symbols of the automaton of
+    /// the program.
     ///
     /// # Examples
     ///

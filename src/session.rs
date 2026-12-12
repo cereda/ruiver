@@ -51,10 +51,12 @@ pub struct QuiverSession {
     /// pattern may not match the subject are not tried.
     pub rule_index: Option<RuleIndex>,
 
-    /// The symbols of the loaded program.
+    /// The symbols of the automaton of the loaded program.
     ///
-    /// The symbols are the ones the completion offers, and they change only
-    /// when the program changes, so they are computed once per load.
+    /// These are the symbols the completion offers, and they are the ones the
+    /// automaton had when the program was loaded: a rule that inserts a
+    /// transition with a new symbol does not extend them, so the list is
+    /// computed once per load.
     pub symbols: Vec<String>,
 
     /// The debug session, while one is running.
@@ -123,8 +125,8 @@ impl QuiverSession {
                 // that selects a named strategy runs that strategy's rules, and
                 // not the top-level ones.
                 self.rule_index = Some(build_rule_index(summary.active_strategy.rules.clone()));
-                // The symbols are the ones the completion offers, and they
-                // change only when the program changes.
+                // The symbols are the ones the completion offers, and they are
+                // the ones the automaton had when the program was loaded.
                 self.symbols = symbols_of(&summary.automaton);
                 load_report(&summary)
             }
@@ -260,7 +262,7 @@ impl QuiverSession {
         vec![ReportLine::new("reset")]
     }
 
-    /// The symbols of the loaded program.
+    /// The symbols of the automaton of the loaded program.
     ///
     /// The symbols are the labels of the transitions of the automaton, and the
     /// internal marker is not one of them: it is the transition taken without

@@ -13,8 +13,14 @@ import re
 import sys
 
 # The pattern of a release of the changelog: its heading and its body.
+#
+# The body of a release ends at the heading of the next one, at the link
+# definitions of the bottom of the file, or at the end of the file.  The
+# link definitions have to stop it: the last release of the changelog is
+# followed by them, and they are not part of any release.
 RELEASE = re.compile(
-    r"^## \[(?P<version>[^\]]+)\][^\n]*\n(?P<body>.*?)(?=^## \[|\Z)",
+    r"^## \[(?P<version>[^\]]+)\][^\n]*\n(?P<body>.*?)"
+    r"(?=^## \[|^\[[^\]]+\]:|\Z)",
     re.MULTILINE | re.DOTALL,
 )
 

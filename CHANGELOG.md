@@ -7,6 +7,10 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Ever
 is a `## [x.y.z] - yyyy-mm-dd` heading followed by one list of changes per category, and
 the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 
+The versions of the headings are links, and the links that make them point are at the
+bottom of this file: one for each release, and one for the unreleased section, which
+compares the last release with the branch.
+
 ## [Unreleased]
 
 ## [3.0.2] - 2026-12-12
@@ -42,3 +46,7 @@ the categories are `### Added`, `### Changed`, `### Removed` and `### Fixed`.
 - The **documentation of the project**: the architecture of the library, the language it
   implements, the reference of the command line, and the differences against the reference
   implementation.
+
+[Unreleased]: https://github.com/cereda/ruiver/compare/v3.0.2...HEAD
+[3.0.2]: https://github.com/cereda/ruiver/tree/v3.0.2
+[3.0.1]: https://github.com/cereda/ruiver/tree/v3.0.1

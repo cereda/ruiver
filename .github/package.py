@@ -15,7 +15,7 @@ import tarfile
 import zipfile
 
 # The files of the project that travel with the binary.
-DEFAULT_FILES = ["LICENSE", "README.md", "CHANGELOG.md"]
+DEFAULT_FILES = ["LICENSE", "README.md", "CHANGELOG.md", "CITATION.cff"]
 
 
 def archive_of(stage: pathlib.Path, out: pathlib.Path, kind: str) -> pathlib.Path:

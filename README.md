@@ -53,14 +53,47 @@ language and the reference implementation, and says nothing of this port.
 
 ### Citing this work
 
-The preprint is deposited on Zenodo, and every part of the project has a DOI:
+Every part of the project is archived on Zenodo, and every part has a DOI of
+its own:
 
-| Work | DOI |
+| Work | Where it is |
 |---|---|
-| The paper (preprint) | *the DOI is added here once the deposit is published* |
-| This port | *the DOI is added here once the deposit is published* |
-| The reference implementation | *the DOI is added here once the deposit is published* |
-| The formalisation | *the DOI is added here once the deposit is published* |
+| The paper (preprint) | [10.5281/zenodo.25138881](https://doi.org/10.5281/zenodo.25138881) |
+| This port | [the release `v3.0.2`](https://github.com/cereda/ruiver/releases/tag/v3.0.2) |
+| The reference implementation | [the release `v3.0.2`](https://github.com/cereda/quiver/releases/tag/v3.0.2) |
+| The formalisation | [the release `v0.1.0`](https://github.com/cereda/quiver-lean/releases/tag/v0.1.0) |
+
+The port is cited as:
+
+```bibtex
+@misc{cereda2026ruiver,
+  author    = {Cereda, Paulo Roberto Massa},
+  title     = {Ruiver: a Rust implementation of a term-rewriting language for adaptive automata},
+  month     = dec,
+  year      = 2026,
+  version   = {3.0.2},
+  publisher = {Zenodo},
+  url       = {https://github.com/cereda/ruiver/releases/tag/v3.0.2},
+}
+```
+
+and the paper is cited as:
+
+```bibtex
+@misc{cereda2026quiver,
+  author    = {Cereda, Paulo Roberto Massa},
+  title     = {Quiver: a term-rewriting language for adaptive automata},
+  month     = dec,
+  year      = 2026,
+  version   = {v1},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25138881},
+  url       = {https://doi.org/10.5281/zenodo.25138881},
+}
+```
+
+The same metadata is in [`CITATION.cff`](CITATION.cff): GitHub renders it under
+"Cite this repository", and Zenodo reads it when it archives a release.
 
 ## Requirements
 

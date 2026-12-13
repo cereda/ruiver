@@ -29,6 +29,8 @@ compares the last release with the branch.
 ### Changed
 
 - The port mirrors the `3.0.2` release of the reference implementation.
+- The archives of the release carry the citation file of the project,
+  `CITATION.cff`, beside the licence, the readme and the changelog.
 
 ## [3.0.1] - 2026-11-26
 

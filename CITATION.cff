@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: >-
+  If you use Ruiver, the Rust implementation of the language of the paper,
+  please cite it as below.  The paper is a work of its own, and it has a
+  citation of its own.
+title: "Ruiver: a Rust implementation of a term-rewriting language for adaptive automata"
+abstract: >-
+  Ruiver is a Rust implementation of Quiver, a type-safe term-rewriting
+  language for adaptive automata: the lexer, the parser, the interpreter of
+  the rewriting rules, the loader of the programs, the command line and the
+  interactive session.  The port mirrors the reference implementation of the
+  language, and the two agree on every program of its suite.  The port is not
+  part of the claims of the paper, which describes the language and the
+  reference implementation.
+type: software
+version: 3.0.2
+date-released: 2026-12-12
+license: GPL-3.0-or-later
+repository-code: "https://github.com/cereda/ruiver"
+url: "https://github.com/cereda/ruiver/releases/tag/v3.0.2"
+keywords:
+  - adaptive automata
+  - term rewriting
+  - programming language semantics
+  - rewriting strategies
+  - Rust
+authors:
+  - family-names: Cereda
+    given-names: Paulo Roberto Massa
+    orcid: "https://orcid.org/0000-0003-0842-656X"
+references:
+  - type: article
+    title: "Quiver: a term-rewriting language for adaptive automata"
+    authors:
+      - family-names: Cereda
+        given-names: Paulo Roberto Massa
+        orcid: "https://orcid.org/0000-0003-0842-656X"
+    doi: "10.5281/zenodo.25138881"
+    url: "https://doi.org/10.5281/zenodo.25138881"
+    year: 2026
+    month: 12
+    publisher:
+      name: Zenodo

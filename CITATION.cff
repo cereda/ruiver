@@ -16,8 +16,9 @@ type: software
 version: 3.0.2
 date-released: 2026-12-12
 license: GPL-3.0-or-later
+doi: "10.5281/zenodo.25149735"
 repository-code: "https://github.com/cereda/ruiver"
-url: "https://github.com/cereda/ruiver/releases/tag/v3.0.2"
+url: "https://doi.org/10.5281/zenodo.25149735"
 keywords:
   - adaptive automata
   - term rewriting

@@ -15,6 +15,13 @@ compares the last release with the branch.
 
 ## [3.0.2] - 2026-12-12
 
+### Added
+
+- The **citation file** of the project, `CITATION.cff`, which GitHub renders
+  under "Cite this repository", and which Zenodo reads when it archives a
+  release.  The readme now links the paper, the formalisation and the other
+  implementations, and gives the citation of each part of the project.
+
 ### Fixed
 
 - The **documentation of the symbols the completion offers**: the list is the
